@@ -23,6 +23,22 @@ export type {
   JwtVerifierOptions,
 } from './jwt-verifier.js';
 export {
+  createResourceServer,
+  DEFAULT_RESOURCE_ISSUER,
+  RESOURCE_IDENTITY_SCOPES,
+} from './resource-server.js';
+export type {
+  ProtectedResourceMetadata,
+  ResourceDenialReason,
+  ResourceIdentity,
+  ResourceRequest,
+  ResourceScope,
+  ResourceServer,
+  ResourceServerOptions,
+  ResourceVerifyOptions,
+  ResourceVerifyResult,
+} from './resource-server.js';
+export {
   ACCESS_EVENTS,
   AUDIT_EVENT_NAMESPACE,
   buildAccessEvent,

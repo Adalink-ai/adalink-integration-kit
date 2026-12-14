@@ -336,6 +336,73 @@ await client.governance.track(
 await events.build('quoteDeleted', { subjectId: quote.id, occurrence: String(version) });
 ```
 
+## App protegido pelo login da Adaflow (`createResourceServer`)
+
+Para o app que recebe chamadas de fora (um servidor MCP usado pelo claude.ai, pelo
+ChatGPT ou pelo Claude Code) e quer que a **Adaflow decida quem entra**. O app é
+cadastrado na Adaflow com a URL do recurso e os escopos; a pessoa faz o login da
+conta dela e o cliente passa a mandar um token de acesso emitido só para esse app.
+
+```ts
+import { createResourceServer } from '@adaflow/sdk';
+
+// Um por processo: guarda o JWKS em cache.
+export const resource = createResourceServer({
+  app: 'po-mcp',
+  resource: 'https://po.adalink.app/api/mcp', // idêntica à URL cadastrada no app na Adaflow
+  scopes: ['po.read', 'po.write'],            // os mesmos nomes do cadastro
+});
+```
+
+Sirva os metadados no caminho que `resource.metadataPath` informa. No Next.js, em
+`app/.well-known/oauth-protected-resource/api/mcp/route.ts`:
+
+```ts
+export const GET = () => resource.metadataResponse();
+```
+
+E confira cada requisição da rota protegida:
+
+```ts
+export async function POST(request: Request) {
+  const auth = await resource.verify(request, { scopes: ['po.read'] });
+  if (!auth.ok) {
+    logger.warn({ reason: auth.reason }, 'acesso recusado'); // motivo técnico só no log
+    return auth.response; // 401 ou 403 já no formato que os clientes MCP entendem
+  }
+  const { sub, organizationId, scopes, clientId } = auth.identity;
+  // ...
+}
+```
+
+O que `verify` confere, sem rede além do JWKS em cache: assinatura EdDSA, emissor,
+validade, audiência igual à URL do recurso e os escopos pedidos.
+
+| Situação | Resposta |
+|---|---|
+| Sem `Authorization: Bearer` | 401 com `WWW-Authenticate: Bearer resource_metadata="..."`, que leva o cliente a iniciar o login |
+| Token expirado, de outro app, de outro emissor ou adulterado | 401 com `error="invalid_token"` |
+| Token válido sem o escopo da rota | 403 com `error="insufficient_scope"` |
+| JWKS da Adaflow fora do ar | 503: ninguém entra sem conferência |
+
+Pontos que valem saber antes de usar:
+
+- **Quem entra é decidido na Adaflow**, na emissão do token (permissão de uso do
+  app, por pessoa, time ou papel). O app não repete essa regra; o que ele faz com
+  cada escopo continua sendo dele.
+- **O token vale 15 minutos e é conferido sem consultar a plataforma.** Quem perde
+  o acesso continua entrando até o token vencer. Ação que não tolera essa janela
+  precisa de conferência própria no app.
+- **`identity` traz `sub`, `organizationId`, `scopes` e `clientId`.** O token de
+  acesso não carrega e-mail, nome nem papel hoje: os três campos existem no tipo,
+  mas chegam `undefined`.
+- **O token do app não vale na API da Adaflow** (a audiência é o app). Para chamar
+  a plataforma, o app usa a própria credencial no `AdaflowClient`.
+- **Outro ambiente:** `issuer` e `jwksUrl` nas opções, ou as envs `ADAFLOW_ISSUER`
+  (ex.: `https://adaflow-homolog.adalink.app/v1/auth`) e `ADAFLOW_JWKS_URL`. O
+  padrão é produção (`https://adaflow.adalink.ai/v1/auth`).
+- O SDK não guarda token nem segredo, e só lê o token do header `Authorization`.
+
 ## Tratamento de erros
 
 Toda resposta não-2xx vira `AdaflowApiError`, normalizando os dois envelopes

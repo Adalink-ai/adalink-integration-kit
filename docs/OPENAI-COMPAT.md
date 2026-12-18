@@ -1,4 +1,10 @@
 > **Fonte:** espelho de `adalink-platform/docs/OPENAI-COMPAT.md` (branch `homolog`). Mudanças de contrato nascem lá.
+>
+> **Mudanças a caminho.** Este espelho já traz o contrato do PR PR_LINK_AQUI, que ainda **não está em homolog nem em
+> produção**. Cada trecho que depende dele está marcado com "**Disponível após o deploy de homolog do PR PR_LINK_AQUI**" e diz o
+> que vale até lá. São eles: especialistas em `GET /models` e `assistant:<slug>`, ferramentas do app (`tools`,
+> `tool_choice`, `parallel_tool_calls`), `response_format` no stream AG-UI junto com a aprovação, PDF na mensagem e
+> imagem por URL `https://`.
 
 # API OpenAI-compatible (`/v1/openai/*`)
 
@@ -62,13 +68,28 @@ uma — trate os dois:
 |---|---|
 | `<gatewayId>` do catálogo curado (ex.: `anthropic/claude-sonnet-4.6`) | **Passthrough sem especialista**: sem prompt de especialista, sem RAG/skills. Governança, saldo e billing valem normalmente. |
 | `assistant:<uuid>` | Conversa com o **especialista** da organização (skills, conectores e gate de aprovação valem); o modelo pinado do especialista é autoritativo. A base de conhecimento entra quando o especialista tem **Base de conhecimento** ligada (`ragEnabled`), como no chat da plataforma. Visibilidade validada (especialista de outra org → `model_not_found`). |
+| `assistant:<slug>` (**disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, só UUID) | Mesmo comportamento do `assistant:<uuid>`, achando o especialista por texto: o **slug** de um especialista de plataforma (ex.: `assistant:orion`) ou o **`externalId`** com que o app criou o especialista da pessoa em `PUT /v1/specialists/external/:externalId` (ex.: `assistant:elos:elo-42`). Especialista da organização criado pela tela não tem slug: use o UUID. O `externalId` é único por organização **e por dono**, então só acha o especialista da própria pessoa da credencial; de outra pessoa ou de outra organização → `model_not_found`. O `model` da resposta ecoa o valor pedido. |
 | Desconhecido | `404` com `code: model_not_found`. |
 
-`GET /v1/openai/models` lista o catálogo curado no shape OpenAI
-(`{object:'list', data:[{id, object:'model', owned_by:'adalink'}]}`).
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: a lista de especialistas abaixo. Até lá, `GET /models` traz só o catálogo e o
+> UUID do especialista vem de `GET /v1/specialists`.
 
-> **M1**: `assistant:<slug>` não é suportado (apenas UUID) e os especialistas
-> não aparecem em `GET /models` — obtenha o UUID em `GET /v1/specialists`.
+`GET /v1/openai/models` lista o catálogo curado no shape OpenAI
+(`{object:'list', data:[{id, object:'model', owned_by:'adalink'}]}`) e, depois
+dele, os **especialistas que a credencial pode usar**, como `assistant:<uuid>`:
+
+```json
+{ "id": "assistant:0197a3b2-1111-7222-8333-444455556666", "object": "model", "created": 1766000000,
+  "owned_by": "organization", "name": "Jurídico", "description": "Contratos e aditivos" }
+```
+
+`owned_by` é `adalink` para especialista de plataforma e `organization` para o
+da organização; `name` e `description` são campos extras (os SDKs OpenAI os
+aceitam). A visibilidade é a mesma da conversa: especialista privado só para o
+dono, de time só para quem está no time, todos da organização para ADMIN ou
+quem tem `specialists.read.any`. Só os ativos, até 200. Se o serviço de
+especialistas estiver fora, a lista sai só com o catálogo (log
+`openai_compat.models.assistants_unavailable`).
 
 > **Ferramentas da interface do chat.** O cliente desta rota recebe só texto,
 > então as ferramentas que dependem da tela do chat da plataforma não são
@@ -111,10 +132,14 @@ auditoria). Com `chat_id`, o backend guarda e reidrata o histórico:
 }
 ```
 
-Campos aceitos: `model`, `messages` (roles `system`/`user`/`assistant`,
-`content` string ou lista de partes, ver abaixo), `stream`, `stream_options`,
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: role `tool`, parte `file` (PDF) e `tools`/`tool_choice`/`parallel_tool_calls`.
+> Até lá, esses campos respondem 400 (`tools` e `tool_choice` com `unsupported_parameter`).
+
+Campos aceitos: `model`, `messages` (roles `system`/`user`/`assistant`/`tool`,
+`content` string ou lista de partes `text`, `image_url` e `file`, ver abaixo), `stream`, `stream_options`,
 `temperature`, `max_tokens`, `n` (só `1`), `response_format` (ver "Saída
-estruturada"), `chat_id`, `metadata`, `user` (ignorado). `metadata` segue o
+estruturada"), `tools`, `tool_choice` e `parallel_tool_calls` (ver "Ferramentas
+do app"), `chat_id`, `metadata`, `user` (ignorado). `metadata` segue o
 contrato da OpenAI (até 16 pares texto, chave até 64 e valor até 512
 caracteres; fora disso, 400) e não entra no prompt: vai no token de contexto
 que o servidor MCP com `contextTokenEnabled` recebe em cada chamada de
@@ -128,15 +153,15 @@ como "veio da agenda" ou "veio da voz" (seção 3.4 do guia).
 `error.param` (`code: unsupported_parameter`). Vale também para campo
 desconhecido dentro de `stream_options`, `response_format`, das mensagens e das
 partes de `content` (ex.: `messages[0].name`). Antes o campo era descartado em
-silêncio, e o app não sabia que `tools` ou `top_p` nunca tinham sido aplicados.
+silêncio, e o app não sabia que `top_p` nunca tinha sido aplicado.
 
 ```json
 {
   "error": {
-    "message": "Campo não suportado: tools. Remova-o da requisição.",
+    "message": "Campo não suportado: top_p. Remova-o da requisição.",
     "type": "invalid_request_error",
     "code": "unsupported_parameter",
-    "param": "tools"
+    "param": "top_p"
   }
 }
 ```
@@ -192,11 +217,156 @@ Como funciona:
 - `json_schema.strict` é aceito e não muda nada: a validação é sempre feita.
 - Schema inválido (tipo desconhecido, `$ref` quebrado, nome fora de
   `^[a-zA-Z0-9_-]{1,64}$`) devolve 400 antes de abrir o turno.
-- **Não se aplica ao `event_format: "ag-ui"`** (400): os eventos AG-UI são
-  incrementais e não há como reter e validar o JSON sem quebrar o protocolo.
-  Use `stream: false` ou o stream no formato OpenAI.
+- **No `event_format: "ag-ui"`** (**disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, AG-UI com
+  `response_format` responde 400) os eventos de ferramenta e de aprovação
+  seguem ao vivo, e o texto é retido: no fim do turno sai uma única mensagem
+  (`TEXT_MESSAGE_START`/`_CONTENT`/`_END` com o JSON inteiro) seguida de
+  `CUSTOM` `structured_output` com o objeto já lido, e depois `RUN_FINISHED`.
+  O turno que pausa para aprovação e retoma só é validado no fim, então o app
+  que precisa de aprovação e de JSON faz **uma chamada só**. Fora do formato,
+  `RUN_ERROR` com `code: "structured_output_invalid"` (sem `RUN_FINISHED`). Com
+  `length`/`content_filter` o texto sai como veio, sem o `CUSTOM`.
 - Turno com saída estruturada não usa as rodadas de continuação: dois JSON
   emendados não formam um.
+
+### Ferramentas do app (`tools`, function calling)
+
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Até lá, `tools` e `tool_choice` respondem
+> 400 `unsupported_parameter`: as ferramentas do app vão como servidor MCP de um especialista.
+
+O app define as próprias ferramentas, no contrato clássico da OpenAI: o modelo
+**decide** chamar, a resposta devolve as `tool_calls` ao app, o app executa e
+manda o resultado numa mensagem `role: "tool"` no próximo request, com o
+histórico inteiro em `messages`. A plataforma nunca executa essas ferramentas.
+
+- `tools`: até **64** ferramentas, somando até **32 KB** de JSON. Só
+  `type: "function"`, com `function.name` (1 a 64 caracteres: letras, números,
+  `_` ou `-`, único na requisição), `function.description` opcional,
+  `function.parameters` (JSON Schema com raiz `"type": "object"`; ausente =
+  sem argumentos) e `function.strict` opcional. Nomes que a plataforma usa
+  internamente (`ask_user`, `web_search`, `create_artifact`, entre outros)
+  são recusados.
+- `tool_choice`: `"auto"` (padrão), `"none"`, `"required"` ou
+  `{"type": "function", "function": {"name": "..."}}` (o nome precisa estar em
+  `tools`).
+- `parallel_tool_calls`: com `false`, no máximo uma chamada por resposta (a
+  regra vale no servidor, para qualquer provedor).
+- No histórico: a mensagem `assistant` com `tool_calls` (e `content` `null` ou
+  texto), repetida como a resposta devolveu, e uma mensagem `tool` por chamada,
+  com `tool_call_id` e `content` em texto. Argumentos precisam ser um objeto
+  JSON; resultado sem a chamada correspondente antes dele é recusado.
+
+Cada request é **um passo** do modelo: o turno termina em texto
+(`finish_reason: "stop"`) ou nas chamadas (`finish_reason: "tool_calls"`).
+
+**Só com modelo do catálogo, nesta versão.** Recebem 400
+`unsupported_parameter` (com o motivo na mensagem):
+
+| Combinação | `error.param` | Por quê |
+|---|---|---|
+| `model: "assistant:<uuid>"` com `tools`/`tool_choice`/`parallel_tool_calls` ou mensagens de ferramenta | `tools` | O especialista já roda as ferramentas dele no servidor; misturar as duas fica para depois |
+| `stream_options.event_format: "ag-ui"` | `tools` | O protocolo AG-UI não carrega a chamada que o app executa |
+| `stream_options.resumable: true` | `tools` | Idem, no log de eventos do turno retomável |
+| `chat_id` (ou `x-chat-id`) | `chat_id` | O histórico gravado da conversa é só texto: uma chamada pendente não tem como ser reidratada. Mande o histórico inteiro em `messages` |
+| `tool_calls`/`role: "tool"` no histórico sem `tools` | `tools` | O provedor exige as definições para ler a chamada |
+
+Sem nenhuma mensagem `user`, ou com `tool_choice`/`parallel_tool_calls` sem
+`tools`, a resposta também é 400 (`invalid_request_error`).
+
+**Governança.** Cada ida e volta é um turno completo: passa pelo gate de saldo,
+pela política de modelo e emite `usage.recorded` (inclusive o turno que só
+devolveu `tool_calls`). O resultado de cada mensagem `tool` e os argumentos de
+cada `tool_calls` do histórico passam pelo mesmo scan de DLP da pergunta: a
+máscara vai ao modelo no lugar do texto cru, e uma regra de bloqueio bloqueia o
+turno. Cada request cria uma conversa nova, que guarda a última mensagem `user`
+e a resposta em texto; as mensagens de ferramenta não são gravadas.
+
+**Com `response_format`**: o turno que termina em `tool_calls` não é validado
+contra o formato (ainda não respondeu); a validação vale no turno que termina
+em texto.
+
+Primeiro request:
+
+```json
+{
+  "model": "anthropic/claude-sonnet-4.6",
+  "messages": [{ "role": "user", "content": "Como está o pedido 4512?" }],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "buscar_pedido",
+        "description": "Busca um pedido pelo número",
+        "parameters": {
+          "type": "object",
+          "properties": { "numero": { "type": "string" } },
+          "required": ["numero"]
+        }
+      }
+    }
+  ]
+}
+```
+
+Resposta (`stream: false`):
+
+```json
+{
+  "id": "chatcmpl-0197...",
+  "object": "chat.completion",
+  "model": "anthropic/claude-sonnet-4.6",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "toolu_01AbC",
+            "type": "function",
+            "function": { "name": "buscar_pedido", "arguments": "{\"numero\":\"4512\"}" }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ]
+}
+```
+
+Com `stream: true`, as chamadas chegam em `delta.tool_calls`: o primeiro delta
+de cada chamada traz `index`, `id`, `type` e `function.name`; os seguintes,
+pedaços de `function.arguments` (ou os argumentos inteiros num delta só, quando
+o provedor não os transmite em partes). O último chunk traz
+`finish_reason: "tool_calls"`.
+
+Segundo request (o app executou `buscar_pedido`):
+
+```json
+{
+  "model": "anthropic/claude-sonnet-4.6",
+  "messages": [
+    { "role": "user", "content": "Como está o pedido 4512?" },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "toolu_01AbC",
+          "type": "function",
+          "function": { "name": "buscar_pedido", "arguments": "{\"numero\":\"4512\"}" }
+        }
+      ]
+    },
+    { "role": "tool", "tool_call_id": "toolu_01AbC", "content": "{\"status\":\"enviado\"}" }
+  ],
+  "tools": [ "... as mesmas ferramentas ..." ]
+}
+```
+
+A resposta volta em texto, com `finish_reason: "stop"`. Com o SDK oficial basta
+`messages.append(completion.choices[0].message)` antes da mensagem `tool`.
 
 ### Imagens na mensagem
 
@@ -222,12 +392,25 @@ Regras, todas com `400 invalid_request_error` e a mensagem da regra violada:
 
 - imagem só em mensagem `user` e só na **última** mensagem do array (para
   manter imagens no histórico, use `chat_id`);
-- só `data:` URL em base64; URL `http(s)` ainda não é aceita;
+- `data:` URL em base64 **ou URL `https://` pública**, que a plataforma baixa
+  antes de abrir o turno (ver abaixo); `http://` é recusada. A URL `https://` é
+  **disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, só `data:` URL;
 - PNG, JPEG, WEBP ou GIF, até 5 imagens por mensagem, 5 MB por imagem e
   **12 MB somando todas** (base64 infla o corpo em ~1/3 e o serviço aceita no
   máximo 25 MB de corpo; acima disso o request morre no body parser, com um
   `413` genérico que **não** passa pelo envelope `invalid_request_error`);
 - até 20 partes por mensagem.
+
+**Imagem por URL `https://`** (**disponível após o deploy de homolog do PR PR_LINK_AQUI**). O download é feito no servidor, com proteção
+contra SSRF: o nome é resolvido no DNS e endereço de loopback, rede privada,
+link-local e metadata de nuvem é recusado; cada redirect (no máximo 3) é
+validado de novo e precisa continuar em `https://`; o prazo total é de 10 s; o
+corpo é lido com teto de 5 MB (o `content-length` não é confiável) e o
+`content-type` precisa ser PNG, JPEG, WEBP ou GIF. A imagem baixada segue os
+mesmos limites da `data:` URL e soma no mesmo teto de 12 MB. Qualquer recusa
+(endereço não permitido, HTTP de erro, tipo errado, tamanho, prazo) é 400 com o
+motivo, antes de abrir o turno. As imagens por URL entram depois das enviadas
+em base64, na ordem em que aparecem.
 
 **O modelo é trocado quando não aceita imagem, e o `model` da resposta continua
 sendo o que você pediu.** Se a requisição tem imagem e o modelo pedido (ou o
@@ -238,6 +421,52 @@ resposta ecoa a string **pedida**, então pedir `openai/gpt-5.4-nano` com imagem
 devolve `"model": "openai/gpt-5.4-nano"` e o consumo é o do modelo com visão que
 efetivamente rodou. Para não pagar essa troca sem querer, peça um modelo com
 visão quando enviar imagem.
+
+### PDF na mensagem
+
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Até lá, a parte `file` responde 400: extraia o texto no app
+> ou use o repositório de conhecimento do especialista (RAG).
+
+`content` também aceita a parte `file` do contrato OpenAI, com o PDF em base64:
+
+```json
+{
+  "role": "user",
+  "content": [
+    { "type": "text", "text": "Resuma as cláusulas de rescisão." },
+    {
+      "type": "file",
+      "file": { "filename": "contrato.pdf", "file_data": "data:application/pdf;base64,JVBERi0xLjcK..." }
+    }
+  ]
+}
+```
+
+Regras (400 `invalid_request_error` com a regra violada), as mesmas das
+imagens:
+
+- só na **última** mensagem e só com role `user`;
+- só `application/pdf` como `data:` URL em `file_data` (`file_id` não existe
+  aqui e devolve `unsupported_parameter`);
+- até 5 PDFs por mensagem, **10 MB** por PDF, e imagens e PDFs **somam no mesmo
+  teto de 12 MB** por requisição;
+- `filename` é opcional (sem ele, `documento-1.pdf`).
+
+O PDF vai ao modelo como arquivo (parte `file` do AI SDK), e o provedor lê
+texto e páginas. **Modelo sem PDF nativo é trocado**, como na imagem: a
+capacidade vem do `supportsPdfInput` do catálogo de modelos, e o modelo pedido
+sem ela roda no fallback (hoje Sonnet), com o `model` da resposta ecoando o que
+você pediu.
+
+**DLP.** O texto do PDF é extraído no servidor (até 200 páginas, 20 s) e passa
+pelo mesmo scan de entrada da pergunta. Regra de bloqueio bloqueia o turno.
+Regra de máscara: o PDF **não** vai como arquivo (não há como mascarar o
+binário) e o texto mascarado entra no lugar dele, só no prompt daquele turno.
+PDF sem texto legível (protegido por senha, só imagem escaneada) ou cuja
+extração falhou segue **sem scan**, com o log `dlp.pdf.unscanned`: é a mesma
+política do DLP no resto do chat, que nunca derruba o turno.
+
+O PDF não é gravado na conversa: a mensagem do usuário guarda só o texto dela.
 
 ### Imagens devolvidas por ferramentas MCP
 
@@ -252,7 +481,9 @@ base64 em texto. Resultados só com texto chegam ao modelo como antes.
   `data: [DONE]`. Erros de negócio no meio do stream (ex.: saldo) chegam como
   chunk de erro antes do `[DONE]`.
 - **`stream: false`** — objeto `chat.completion` com
-  `choices[0].message.content`.
+  `choices[0].message.content`. Com ferramentas do app (**disponível após o deploy de homolog do PR PR_LINK_AQUI**), `message.tool_calls` e
+  `finish_reason: "tool_calls"` quando o modelo chamou alguma (ver "Ferramentas
+  do app").
 
 > **M1**: o campo `usage` do não-stream vem **zerado** (a contabilização de
 > tokens acontece de forma assíncrona no fim do pipeline). O **débito de
@@ -342,7 +573,14 @@ uma vez só.
 A aprovação no meio do turno existe **só no stream AG-UI**, porque é o único
 formato que tem como mostrar o pedido. No formato OpenAI, no `stream: false` e
 no chat web, a ferramenta com aprovação não roda: o modelo recebe
-`{"status":"approval_unavailable","executed":false}` e avisa o usuário.
+`{"status":"approval_unavailable","executed":false}` e avisa o usuário. Um
+`finish_reason` próprio para "esperando aprovação" no formato OpenAI foi
+avaliado e deixado de fora: os SDKs oficiais validam `finish_reason` contra uma
+lista fechada (`stop`, `length`, `tool_calls`, `content_filter`,
+`function_call`) e um valor novo quebraria a desserialização do cliente.
+Quem precisa de aprovação **e** de JSON usa o AG-UI com `response_format`
+(ver "Saída estruturada"; **disponível após o deploy de homolog do PR PR_LINK_AQUI**: até lá, são duas chamadas,
+a extração com `response_format` e a conversa com aprovação).
 
 ```bash
 # data: {"type":"TOOL_CALL_END","toolCallId":"call_1"}
@@ -424,6 +662,7 @@ curl -X POST https://<gateway>/v1/openai/turns/0197.../cancel -H "Authorization:
 | Projeto sem permissão de acesso | 403 | `PROJECT_FORBIDDEN` |
 | Resposta interrompida por inatividade (`stream: false`) | 500 | `STREAM_IDLE_TIMEOUT` |
 | Campo fora do contrato (nome em `error.param`) | 400 | `unsupported_parameter` |
+| Ferramentas do app numa combinação não suportada (`assistant:<uuid>`, `chat_id`, AG-UI, turno retomável; disponível após o deploy de homolog do PR PR_LINK_AQUI) | 400 | `unsupported_parameter` |
 | Resposta fora do `response_format` pedido | 500 | `structured_output_invalid` |
 
 Quando a resposta é interrompida depois de alguma ferramenta já ter executado
@@ -509,11 +748,23 @@ direto ao provider.
 
 ## Limitações do M1
 
+A lista numerada vale depois do deploy de homolog do PR PR_LINK_AQUI. Até lá, além do `usage` zerado no
+não-stream, valem as limitações anteriores:
+
+- `assistant:<slug>` não é suportado, só UUID, e `GET /models` não lista os especialistas;
+- sem `tools`, `n > 1` ou `logprobs` (400 `unsupported_parameter`); imagem só como `data:` URL e sem PDF;
+- `response_format` não se aplica ao stream AG-UI (400).
+
+Depois do deploy:
+
 1. `usage` zerado no não-stream (billing ocorre; eco no JSON é placeholder).
-2. `assistant:<slug>` não suportado — apenas UUID.
-3. `GET /models` não lista os especialistas da org.
-4. Sem `tools`, `n > 1` ou `logprobs` (400 `unsupported_parameter`). Imagem na entrada só como `data:` URL.
-5. `response_format` não se aplica ao stream AG-UI.
+2. `assistant:<slug>` só acha especialista de plataforma (slug) ou o provisionado pelo app para a pessoa (`externalId`); o da organização criado pela tela vai por UUID.
+3. `GET /models` lista até 200 especialistas, sem paginação.
+4. Sem `n > 1` ou `logprobs` (400 `unsupported_parameter`). Imagem na entrada como `data:` URL ou `https://`; PDF só como `data:` URL.
+5. A aprovação de ferramenta no meio do turno só existe no stream AG-UI.
+6. Ferramentas do app (`tools`) só com modelo do catálogo e sem `chat_id`, stream
+   AG-UI ou turno retomável. Misturar as ferramentas do especialista
+   (`assistant:<uuid>`) com as do app no mesmo turno fica para uma próxima versão.
 
 ## Referências de implementação
 

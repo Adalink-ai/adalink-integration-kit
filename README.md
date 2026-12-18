@@ -21,10 +21,11 @@ credencial sensível). O plugin entrega:
 
 | Componente | O que faz |
 |---|---|
-| Skills (`skills/`) | As oito skills de integração abaixo, ativadas automaticamente pelo contexto do pedido |
+| Skills (`skills/`) | As skills de integração abaixo e a de auditoria do padrão, ativadas automaticamente pelo contexto do pedido |
 | `/adaflow:new-app <nome>` | Cria um app a partir do template NextJS via `create-adaflow-app` |
 | `/adaflow:integrate <superfície>` | Implementa `sso`, `assistants`, `agent`, `chat`, `knowledge` ou `governance` no app atual |
 | `/adaflow:doctor` | Valida credencial, gateway, acesso a especialistas/agentes e saldo |
+| `/adaflow:audit` | Audita o app contra o [padrão Adalink](./docs/PADRAO-APPS.md) e gera o PRD de adequação |
 | MCP `adaflow` | Tools para conversar com especialistas, executar agentes, subir documentos, consultar governança e billing ([`@adaflow/mcp`](./packages/mcp/README.md)) |
 
 Credenciais do MCP: o app token configurado no plugin, ou `ADAFLOW_JWT` /
@@ -36,7 +37,7 @@ mudanças com `claude plugin validate .`.
 
 | Pasta | Conteúdo |
 |---|---|
-| [`docs/`](./docs) | [Guia de uso para apps integrados](./docs/INTEGRATED-APPS-GUIDE.md) (SSO, agentes, chat OpenAI-compatible, repositórios de conhecimento) e o [contrato da API OpenAI-compatible](./docs/OPENAI-COMPAT.md) |
+| [`docs/`](./docs) | [Guia de uso para apps integrados](./docs/INTEGRATED-APPS-GUIDE.md) (SSO, agentes, chat OpenAI-compatible, repositórios de conhecimento), o [contrato da API OpenAI-compatible](./docs/OPENAI-COMPAT.md) e o [padrão Adalink para apps](./docs/PADRAO-APPS.md) |
 | [`skills/`](./skills) | Skills de Claude Code prontas para copiar para o repositório do seu app |
 | [`packages/sdk`](./packages/sdk) | [`@adaflow/sdk`](./packages/sdk/README.md) — SDK TypeScript com client tipado (SSO, chat, especialistas, agentes, repositórios, billing) |
 | [`packages/create-adaflow-app`](./packages/create-adaflow-app) | [`create-adaflow-app`](./packages/create-adaflow-app/README.md) — CLI que cria um app integrado a partir dos templates |
@@ -61,6 +62,7 @@ integração no seu app, com passos, snippets e checklist de validação:
 | [`adaflow-governance`](./skills/adaflow-governance/SKILL.md) | Trilha de auditoria: eventos de negócio + sessão no módulo Governança |
 | [`adaflow-base44`](./skills/adaflow-base44/SKILL.md) | App da Base44 via Backend Function `adaflow` e token de app (Adaflow Connect) |
 | [`adaflow-v0`](./skills/adaflow-v0/SKILL.md) | App Next.js do v0 com os blocos `adaflow-chat` e `adaflow-agent-runner` (Adaflow Connect) |
+| [`adaflow-auditoria-padrao`](./skills/adaflow-auditoria-padrao/SKILL.md) | Audita o app contra o [padrão Adalink](./docs/PADRAO-APPS.md) (integração, IA, segurança, arquitetura, qualidade, testes, operação) e gera o PRD de adequação |
 
 ### Instalação das skills no seu projeto
 

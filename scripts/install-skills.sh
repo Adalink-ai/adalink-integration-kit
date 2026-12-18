@@ -13,7 +13,7 @@ echo ""
 
 TARGET="${1:-$(pwd)}"
 DEST="$TARGET/.claude/skills"
-SKILLS=(adaflow-sso adaflow-assistants adaflow-autonomous-agent adaflow-generic-chat adaflow-knowledge-repository adaflow-governance adaflow-base44 adaflow-v0)
+SKILLS=(adaflow-sso adaflow-assistants adaflow-autonomous-agent adaflow-generic-chat adaflow-knowledge-repository adaflow-governance adaflow-base44 adaflow-v0 adaflow-auditoria-padrao)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
 LOCAL_SKILLS_DIR="$SCRIPT_DIR/../skills"
@@ -24,7 +24,7 @@ if [ -d "$LOCAL_SKILLS_DIR/adaflow-sso" ]; then
   # Execução a partir do kit clonado
   for skill in "${SKILLS[@]}"; do
     mkdir -p "$DEST/$skill"
-    cp "$LOCAL_SKILLS_DIR/$skill/SKILL.md" "$DEST/$skill/SKILL.md"
+    cp -R "$LOCAL_SKILLS_DIR/$skill/." "$DEST/$skill/"
     echo "✓ $skill"
   done
 else
@@ -33,6 +33,12 @@ else
   for skill in "${SKILLS[@]}"; do
     mkdir -p "$DEST/$skill"
     curl -fsSL "$BASE/$skill/SKILL.md" -o "$DEST/$skill/SKILL.md"
+    # A auditoria lê o catálogo e o modelo do PRD que ficam ao lado do SKILL.md.
+    if [ "$skill" = "adaflow-auditoria-padrao" ]; then
+      for extra in padroes.md modelo-prd.md; do
+        curl -fsSL "$BASE/$skill/$extra" -o "$DEST/$skill/$extra"
+      done
+    fi
     echo "✓ $skill"
   done
 fi

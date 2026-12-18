@@ -27,8 +27,14 @@ Para chamada pontual de LLM (classificação, extração), use a skill
 
 ## Passos de implementação
 
-1. **Descobrir o UUID do especialista** (não aparece em `GET /models`;
-   `assistant:<slug>` não é suportado no M1):
+1. **Descobrir o especialista.** Hoje ele não aparece em `GET /models` e
+   `model` aceita só `assistant:<uuid>`. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: `GET /v1/openai/models` lista, depois do catálogo, os
+   especialistas que a credencial pode usar (`assistant:<uuid>`, com `name` e
+   `description`, até 200), e `model` aceita também `assistant:<slug>`: o slug
+   de um especialista de plataforma ou o `externalId` do especialista que o app
+   provisionou para a pessoa em `PUT /v1/specialists/external/:externalId`
+   (ex.: `assistant:elos:elo-42`), sem guardar UUID. Especialista da
+   organização criado pela tela não tem slug: use o UUID.
 
    ```bash
    # usuário logado
@@ -48,6 +54,21 @@ Para chamada pontual de LLM (classificação, extração), use a skill
    `[^a-z0-9]` → `_` (ex.: `BIB Normas-Bacen` + `buscar_norma` →
    `mcp_bib_normas_bacen_buscar_norma`). Use o nome completo no prompt do
    especialista quando citar tools.
+
+   **Disponível após o deploy de homolog do PR PR_LINK_AQUI** (seção 3.5 do guia):
+   - **DLP nas tools MCP.** As regras DLP da organização passam pelos
+     argumentos (indo ao servidor do app) e pelo resultado (voltando ao
+     modelo). Bloquear: a chamada não chega ao servidor, ou o resultado é
+     descartado, e a tool volta com `errorCode: "MCP_DLP_BLOCKED"`. Mascarar:
+     o trecho chega como `[REDACTED:TIPO]`. O servidor MCP do app não pode
+     depender de receber o dado sensível em claro: valide e devolva um erro de
+     argumento legível. O guard de DLP é obrigatório no executor de tools MCP
+     (sem ele o serviço não sobe).
+   - **Lista de tools em cache.** Depois dos 10 minutos de cache, a lista
+     vencida ainda serve o turno na hora por até 24 h e é revalidada em
+     segundo plano; só o primeiro acesso espera a listagem (até 5 s). Mantenha
+     o `tools/list` do servidor rápido; tool nova aparece depois da
+     revalidação ou de uma mudança no cadastro do servidor.
 
 3. **Chat via SDK OpenAI** — trocar só `baseURL` + API key:
 
@@ -85,8 +106,17 @@ Para chamada pontual de LLM (classificação, extração), use a skill
 - Governança e billing valem: saldo (`429 insufficient_quota`) e allowlist
   (`403 model_blocked`) são condições do tenant — mostre aviso informativo ao
   usuário, não erro de sistema.
-- Mesmas limitações do chat genérico: `response_format` e `tools` do cliente
-  são descartados sem erro; `content` multimodal → `400`.
+- `response_format` (`json_schema`) é aplicado e validado também com
+  especialista; imagem entra como `data:` URL. `tools` do cliente com
+  `assistant:` responde `400 unsupported_parameter`, inclusive depois do
+  deploy de homolog do PR PR_LINK_AQUI: as tools do especialista rodam no
+  servidor, e as do app entram como servidor MCP (passo 2). Campo fora do
+  contrato responde `400 unsupported_parameter`.
+- **Aprovação e JSON na mesma chamada.** A aprovação humana de tool só existe
+  no stream AG-UI. Hoje o AG-UI recusa `response_format`: separe a extração e
+  a conversa que age. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: AG-UI com
+  `response_format` junto, o JSON validado sai no fim do turno, depois da
+  aprovação (`CUSTOM` `structured_output`), numa chamada só.
 - **Sem usuário logado (página pública)**: app token só no servidor do app,
   token dedicado, rate-limit na rota do app, `model` e `max_tokens` fixados no
   servidor — seção 3.3 do guia.
@@ -101,3 +131,7 @@ Para chamada pontual de LLM (classificação, extração), use a skill
    nova — a resposta deve referenciar o turno 1.
 3. Erros: UUID inexistente → `404 model_not_found`; nenhum erro engolido
    silenciosamente (todo catch loga e dá feedback na UI).
+4. Depois do deploy de homolog do PR PR_LINK_AQUI: o especialista aparece em
+   `GET /v1/openai/models`, `assistant:<externalId>` responde como o UUID, e
+   uma tool MCP chamada com um dado que a regra DLP da organização mascara
+   chega ao servidor do app como `[REDACTED:TIPO]` sem derrubar a tool.

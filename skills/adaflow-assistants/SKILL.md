@@ -20,11 +20,10 @@ criado e mantido **no Adaflow** (prompt, modelo, tools) — o app só consome.
 Para chamada pontual de LLM (classificação, extração), use a skill
 `adaflow-generic-chat`. Tabela de decisão completa na seção 3.1 do guia.
 
-> ⚠️ **RAG não vale por API.** Bases de conhecimento vinculadas ao
-> especialista só são consultadas no chat da UI do Adaflow — NÃO nas chamadas
-> `assistant:<uuid>`. Não prometa respostas baseadas nessas bases no app. Se
-> o assistente precisa de dados/documentos do app, exponha a busca como tool
-> MCP (passo 2).
+> **RAG vale por API** quando o especialista tem `ragEnabled`: as bases de
+> conhecimento vinculadas são consultadas também nas chamadas
+> `assistant:<uuid>`. Dados que vivem no banco do app continuam melhor como
+> tool MCP do próprio app (passo 2), com a autorização dele.
 
 ## Passos de implementação
 
@@ -96,8 +95,8 @@ Para chamada pontual de LLM (classificação, extração), use a skill
 
 1. `GET /v1/specialists` retorna o especialista esperado; chat com
    `assistant:<uuid>` responde seguindo o prompt dele (perguntar algo que só
-   o prompt ou uma tool MCP do especialista responde — NÃO use pergunta sobre
-   bases de conhecimento, o RAG não vale por API).
+   o prompt, uma tool MCP ou uma base de conhecimento do especialista com
+   `ragEnabled` responde).
 2. Memória: 2 turnos com o mesmo `chat_id`, o segundo enviando SÓ a mensagem
    nova — a resposta deve referenciar o turno 1.
 3. Erros: UUID inexistente → `404 model_not_found`; nenhum erro engolido

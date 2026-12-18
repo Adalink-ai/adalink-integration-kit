@@ -78,7 +78,7 @@ cada item em [`padroes.md`](../skills/adaflow-auditoria-padrao/padroes.md).
 | Id | Padrão | Nível |
 |---|---|---|
 | IA-01 | Nunca chamar provedor de modelo direto (sem SDK nem URL de OpenAI, Anthropic, Google etc.) | O |
-| IA-02 | IA pelo Adaflow: `/v1/openai` (modelo ou especialista, saída estruturada, imagem); ferramentas do app como servidor MCP de um especialista (ou Router); motor direto no Vercel AI Gateway só opcional, por organização | O |
+| IA-02 | IA pelo Adaflow: `/v1/openai` (modelo ou especialista, saída estruturada, imagem); ferramentas do app como servidor MCP de um especialista; motor direto no Vercel AI Gateway só opcional, por organização | O |
 | IA-03 | Um motor por pedido, escolhido por organização na configuração do app, sem troca silenciosa | O |
 | IA-04 | Conteúdo externo cercado como dado; IA sugere, regras e pessoas decidem; resultado com origem e confiança | O |
 | IA-05 | Interruptor (`AI_ENABLED`), orçamento e runbook para desligar a IA | O |
@@ -212,7 +212,7 @@ A nota de 0 a 5 por eixo vem da constituição do Escudo. Os eixos 1, 9, 17 e 19
 
 | Tema | Decisão |
 |---|---|
-| Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP (o Router é a alternativa); motor direto no Vercel AI Gateway só como opcional por organização |
+| Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP; motor direto no Vercel AI Gateway só como opcional por organização |
 | Nomes das variáveis | Prefixo `ADAFLOW_` (INT-13) |
 | `@adaflow/sdk` | Obrigatório, 0.9 ou mais novo |
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` |

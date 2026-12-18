@@ -16,7 +16,7 @@ Ele cobre as três superfícies de integração:
 | **SSO com Adaflow** (seção 1) | Autenticar o usuário no seu app sem tela de login própria | Sessão do Adaflow → JWT |
 | **API de agentes autônomos** (seção 2) | Executar um agente específico da organização passando o `agentId` | JWT do usuário |
 | **Chat OpenAI-compatible** (seção 3) | Chat genérico com qualquer modelo do catálogo, usando SDKs OpenAI | JWT do usuário (preferido) ou app token |
-| **Especialistas via `assistant:<uuid>`** (seção 3.2) | Conversar com um especialista da organização — com skills, conectores, tools MCP, memória server-side e governança (RAG ainda não vale por API) | JWT do usuário (preferido) ou app token |
+| **Especialistas via `assistant:<uuid>`** (seção 3.2) | Conversar com um especialista da organização — com skills, conectores, tools MCP, memória server-side, RAG do especialista e governança | JWT do usuário (preferido) ou app token |
 | **Repositórios de conhecimento** (seção 4) | Criar bases de documentos, subir arquivos e vinculá-los ao RAG dos especialistas (usado no chat do Adaflow) | JWT do usuário (`ADMIN`/`CREATOR`) |
 
 ## Credenciais: prefira o JWT do usuário logado
@@ -418,12 +418,10 @@ especialista tem vale na resposta:
   de outra org responde `404 model_not_found`, nunca vaza), e o billing
   registra o `specialistId` no evento `usage.recorded`.
 
-> ⚠️ **RAG ainda não vale por API.** As bases de conhecimento vinculadas ao
-> especialista (seção 4) **não são consultadas** nas chamadas
-> `assistant:<uuid>` — só no chat da UI do Adaflow. Um teste pela UI
-> responder certo não garante o mesmo pelo app. Se o assistente do seu app
-> precisa de documentos, exponha a busca como **tool MCP do próprio app**
-> (padrão já validado em produção) até o suporte chegar.
+> **RAG vale por API.** Nas chamadas `assistant:<uuid>` vale o `ragEnabled`
+> do especialista: com ele ligado, as bases de conhecimento vinculadas (seção 4)
+> são consultadas, como no chat da UI. Especialista com `ragEnabled: false`
+> continua sem RAG.
 
 **Passo 1 — descobrir o UUID do especialista.** Especialistas não aparecem em
 `GET /v1/openai/models` (limitação do M1); liste-os pela API da plataforma:
@@ -525,19 +523,14 @@ validado por schema**, de **imagem ou PDF como entrada** e, às vezes, de
 |---|---|---|
 | JSON por schema (`response_format`, `generateObject`) | Suportado: `json_schema` é aplicado e validado; fora do formato, o turno falha com `structured_output_invalid` | Use `response_format` normalmente. Com stream, o JSON chega num chunk só no fim do turno. |
 | Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user` | Envie em base64. URL `https` ainda não é aceita aqui. Modelo sem visão é trocado por um com visão. |
-| PDF na mensagem, ou imagem por URL `https` | Não suportado (`400`) | Use o Router (abaixo) ou extraia o texto no app. |
-| `tools` definidas pelo app | `400 unsupported_parameter` | Exponha as tools como servidor MCP de um especialista (seções 3.2 e 3.3, token de contexto, cofre e aprovação humana): é o caminho do chat e dos agentes do Adaflow. Se o app precisa que as tool calls voltem para ele executar, use o Router (abaixo). |
+| PDF na mensagem, ou imagem por URL `https` | Não suportado (`400`) | Extraia o texto no app, ou suba o PDF num repositório de conhecimento do especialista (seção 4) e use o RAG. Imagem: baixe e envie como `data:` URL. |
+| `tools` definidas pelo app | `400 unsupported_parameter` | Exponha as tools como servidor MCP de um especialista (seções 3.2 e 3.3, token de contexto, cofre e aprovação humana): é o caminho do chat e dos agentes do Adaflow, usado por Elos, Rabisco e Equilibra. O servidor MCP precisa de URL pública (`streamable-http` ou `sse`); a ferramenta tem até 60 s; permissão negada volta como resultado `isError` com o motivo. |
 
-**Router da Adalink (`POST /v1/router/openai/chat/completions`).** Mesmo
-contrato OpenAI, com `tools`, `tool_choice` e `parallel_tool_calls` (as tool
-calls voltam ao app, com `finish_reason: 'tool_calls'`, também em stream),
-`response_format`, imagem por `data:` ou `https` e PDF. Passa pelos gates de
-saldo, limites, DLP e model-policy da plataforma e registra o consumo
-(`usage.recorded`). Credencial: a **chave de aplicação do Router** (escopo
-`router:invoke`, cadastrada na Central de aplicativos); para cobrar da pessoa
-logada, envie o JWT dela em `x-adalink-user-token`. JWT de sessão sozinho
-recebe `403`. Não tem RAG nem especialista: para isso, use o `/v1/openai` com
-`assistant:<uuid>`.
+**Aprovação humana e saída estruturada não cabem na mesma chamada.** A pausa
+para aprovação de ferramenta só existe no stream AG-UI
+(`stream_options.event_format: "ag-ui"`), e o AG-UI recusa `response_format`.
+Separe: a extração com `response_format` numa chamada, e a conversa que age
+com ferramentas e aprovação em outra.
 
 Ao migrar uma pipeline, **teste com um caso em que o formato importa** (um
 schema com enum ou campo obrigatório) — um teste feliz em que o modelo "por
@@ -635,8 +628,8 @@ curl -X POST "https://zeus.adalink.app/v1/specialists/$SPECIALIST_ID/repositorie
 ```
 
 Os arquivos do repositório passam a compor o escopo RAG do especialista nas
-conversas pelo chat do Adaflow — **não** nas feitas pelo seu app via
-`assistant:<uuid>`, onde o RAG ainda não é aplicado (seção 3.2). Respostas:
+conversas pelo chat do Adaflow e nas feitas pelo seu app via
+`assistant:<uuid>`, quando o especialista tem `ragEnabled` (seção 3.2). Respostas:
 `409` se já vinculado; `404` se o repositório não for visível para o usuário
 (anti-IDOR — a inexistência não é revelada).
 

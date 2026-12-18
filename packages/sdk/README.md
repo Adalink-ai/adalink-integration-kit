@@ -187,7 +187,7 @@ Limitações da rota (detalhes em [OPENAI-COMPAT.md](../../docs/OPENAI-COMPAT.md
   validado; fora do formato, `structured_output_invalid`.
 - **Imagem** — só `data:` URL na última mensagem `user`; URL `https` e PDF → `400`.
 - **Sem `tools` do cliente** — `400 unsupported_parameter`; para tools do app,
-  use o Router (`/v1/router/openai`), ver a seção 3.4 do guia.
+  use um especialista com o servidor MCP do app (seção 3.4 do guia).
 - **`finish_reason: 'length'`** = resposta truncada por `maxTokens`.
 - **`usage`** vem real ou omitido, nunca zerado.
 

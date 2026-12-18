@@ -26,10 +26,7 @@ Verifique a chamada que vai migrar:
   respondem `400`.
 - **`tools` do cliente** — `400 unsupported_parameter`. Para tools do app,
   exponha-as como servidor MCP de um especialista (skill `adaflow-assistants`),
-  que é o caminho do chat e dos agentes do Adaflow; se as tool calls precisam
-  voltar para o app executar, use o Router (`/v1/router/openai`, chave de
-  aplicação com `router:invoke` e o JWT da pessoa em `x-adalink-user-token`).
-  Ver a seção 3.4 do guia.
+  que é o caminho do chat e dos agentes do Adaflow. Ver a seção 3.4 do guia.
 - Campo fora do contrato responde `400 unsupported_parameter` com o nome do
   campo; nada é descartado em silêncio.
 

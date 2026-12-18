@@ -174,14 +174,13 @@ plataforma, que é o mais novo.
   | Variável | Uso | Segredo |
   |---|---|---|
   | `ADAFLOW_URL` | front do Adaflow (início do repasse SSO) | não |
-  | `ADAFLOW_GATEWAY_URL` | API Gateway (`/v1/auth/*`, `/v1/openai`, `/v1/router/*`, auditoria) | não |
+  | `ADAFLOW_GATEWAY_URL` | API Gateway (`/v1/auth/*`, `/v1/openai`, especialistas, auditoria) | não |
   | `ADAFLOW_JWKS_URL` | JWKS (padrão: `${ADAFLOW_GATEWAY_URL}/v1/auth/jwks`) | não |
   | `ADAFLOW_JWT_ISSUER` | `iss` esperado no JWT | não |
   | `ADAFLOW_APP_SLUG` | slug do app na auditoria e na governança | não |
   | `ADAFLOW_APP_TOKEN` | credencial do app (server-to-server) | sim |
   | `ADAFLOW_SSO_REDIRECT_HOSTS` | hosts aceitos no retorno do repasse, por vírgula | não |
   | `ADAFLOW_SESSION_SECRET` | sela o cookie da sessão de 7 dias (32+ caracteres) | sim |
-  | `ADAFLOW_ROUTER_KEY` | chave de aplicação do Router, quando o app usa o Router | sim |
   | `ADAFLOW_SPECIALIST_ID` | especialista padrão, quando o app usa um | não |
 
   - Só o endereço público do Adaflow pode ir ao front, como `NEXT_PUBLIC_ADAFLOW_URL`.
@@ -216,10 +215,16 @@ plataforma, que é o mais novo.
     - Usa o cofre (`/v1/mcp-secrets/resolve`) para credenciais.
     - Liga a aprovação humana (`approval-policy`) nas ferramentas que escrevem. A aprovação aparece no stream AG-UI
       e é respondida em `POST /v1/pending-actions/:id/approve` ou `/deny`.
-  - **Tarefas agendadas** usam a API de agentes autônomos com o especialista.
-  - **Router** (`/v1/router/openai` ou `/v1/router/ai-sdk`): alternativa quando o app precisa que as tool calls
-    voltem para ele executar, ou de PDF e imagem por URL `https`. Usa a chave de aplicação (`ADAFLOW_ROUTER_KEY`,
-    escopo `router:invoke`) e o JWT da pessoa em `x-adalink-user-token`.
+  - **Limites a respeitar no desenho:**
+    - O servidor MCP precisa de URL pública (`streamable-http` ou `sse`).
+    - A ferramenta tem até 60 s.
+    - Permissão negada volta como resultado `isError` com o motivo, e o modelo explica à pessoa.
+    - Aprovação humana só existe no stream AG-UI, que recusa `response_format`: extração estruturada e conversa com
+      ação são chamadas separadas.
+    - PDF não entra na mensagem: extraia o texto no app ou suba no repositório de conhecimento do especialista (RAG).
+  - **Tarefas agendadas** usam a API de agentes autônomos com o especialista, ou o `/v1/openai` com o token do app
+    (cobrança na organização dona do token).
+  - **Router** (`/v1/router/*`): em preparação na plataforma. Não usar até ser liberado para apps.
   - **Motor à parte, opcional:** o app pode ter um segundo motor chamando o Vercel AI Gateway direto
     (`@ai-sdk/gateway`, `AI_GATEWAY_API_KEY`).
     - Desligado por padrão e ligado por organização na configuração do app.
@@ -230,7 +235,7 @@ plataforma, que é o mais novo.
   auditoria ao Adaflow.
 - **Referência:**
   - `kit/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.2 e 3.3 (especialistas), "Token de contexto nas chamadas MCP",
-    "Cofre de credenciais", "Aprovação humana" e 3.4 (Router).
+    "Cofre de credenciais", "Aprovação humana" e 3.4.
   - `kit/docs/OPENAI-COMPAT.md`
   - `kit/skills/adaflow-assistants/SKILL.md`
 
@@ -639,7 +644,7 @@ plataforma, que é o mais novo.
 
 | Tema | Decisão |
 |---|---|
-| Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP (o Router é a alternativa); motor direto no Vercel AI Gateway só como opcional por organização (IA-02) |
+| Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP; motor direto no Vercel AI Gateway só como opcional por organização (IA-02) |
 | Nomes das variáveis | Prefixo `ADAFLOW_`, tabela do INT-13 |
 | `@adaflow/sdk` | Obrigatório, 0.9 ou mais novo (INT-12) |
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` (IA-03) |

@@ -1,6 +1,6 @@
 {
   "name": "@adaflow/connect-mcp",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Deploy na Vercel do servidor MCP remoto do Adaflow Connect",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@adaflow/connect-v0",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Adaflow Connect para o v0: registry shadcn com os blocos da Adaflow e a vitrine com Open in v0",
   "type": "module",

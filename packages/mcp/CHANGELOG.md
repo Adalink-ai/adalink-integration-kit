@@ -1,5 +1,16 @@
 # @adaflow/mcp
 
+## 0.2.0
+
+### Minor Changes
+
+- ae54216: Servidor MCP remoto (Streamable HTTP, sem sessão) em `@adaflow/mcp/remote`, para clientes que só aceitam URL, como o v0 e a Base44. Cada requisição traz a credencial: token de app em `x-ada-token` ou `Authorization: Bearer ada_...`, ou o JWT do usuário em `Authorization: Bearer`. No modo remoto, `upload_document` fica de fora, porque leria arquivos do servidor.
+
+### Patch Changes
+
+- Updated dependencies [254bb85]
+  - @adaflow/sdk@0.9.0
+
 ## 0.1.3
 
 ### Patch Changes

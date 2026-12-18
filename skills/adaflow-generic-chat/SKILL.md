@@ -24,10 +24,12 @@ Verifique a chamada que vai migrar:
 - **Imagem** — `image_url` com `data:` URL em base64, só na última mensagem
   `user` (até 5 imagens, 5 MB cada, 12 MB no total). URL `https` e PDF ainda
   respondem `400`.
-- **`tools` do cliente** — `400 unsupported_parameter`. Para tools do app, use
-  o Router (`/v1/router/openai`, chave de aplicação com `router:invoke` e o JWT
-  da pessoa em `x-adalink-user-token`) ou um especialista com MCP (skill
-  `adaflow-assistants`). Ver a seção 3.4 do guia.
+- **`tools` do cliente** — `400 unsupported_parameter`. Para tools do app,
+  exponha-as como servidor MCP de um especialista (skill `adaflow-assistants`),
+  que é o caminho do chat e dos agentes do Adaflow; se as tool calls precisam
+  voltar para o app executar, use o Router (`/v1/router/openai`, chave de
+  aplicação com `router:invoke` e o JWT da pessoa em `x-adalink-user-token`).
+  Ver a seção 3.4 do guia.
 - Campo fora do contrato responde `400 unsupported_parameter` com o nome do
   campo; nada é descartado em silêncio.
 

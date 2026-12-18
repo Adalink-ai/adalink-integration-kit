@@ -204,17 +204,35 @@ plataforma, que é o mais novo.
 - **Regra:** a IA do app passa pelo Adaflow, que aplica créditos, model-policy, DLP e governança da organização.
   - **`/v1/openai`** (`ADAFLOW_GATEWAY_URL`): chat com `model: <id do modelo>` ou com especialista
     (`model: assistant:<uuid>`), saída estruturada (`response_format` com `json_schema`) e imagem como `data:` URL.
-  - **Router** (`/v1/router/openai` ou `/v1/router/ai-sdk`): quando o app precisa de `tools` próprias, PDF ou imagem
-    por URL `https`. Usa a chave de aplicação (`ADAFLOW_ROUTER_KEY`, escopo `router:invoke`) e o JWT da pessoa em
-    `x-adalink-user-token`, para o consumo cair na organização dela.
+  - **Ferramentas do app: especialista com MCP (caminho preferido).** É o mesmo caminho do chat e dos agentes do
+    Adaflow:
+    - O app expõe as próprias ferramentas como servidor MCP, cadastrado na organização com `contextTokenEnabled`.
+    - Cria o especialista dele com `PUT /v1/specialists/external/:externalId`, já ligado ao servidor MCP.
+    - Conversa pelo `/v1/openai` com `assistant:<uuid>`.
+  - **No servidor MCP do app:**
+    - Valida o token de contexto (60 s, `aud = adaflow-mcp:<id>`) pela JWKS.
+    - Decide a permissão pelo vínculo local de `sub` e `organizationId` (INT-07); `metadata` e `chatId` são só
+      contexto, nunca autorização.
+    - Usa o cofre (`/v1/mcp-secrets/resolve`) para credenciais.
+    - Liga a aprovação humana (`approval-policy`) nas ferramentas que escrevem. A aprovação aparece no stream AG-UI
+      e é respondida em `POST /v1/pending-actions/:id/approve` ou `/deny`.
+  - **Tarefas agendadas** usam a API de agentes autônomos com o especialista.
+  - **Router** (`/v1/router/openai` ou `/v1/router/ai-sdk`): alternativa quando o app precisa que as tool calls
+    voltem para ele executar, ou de PDF e imagem por URL `https`. Usa a chave de aplicação (`ADAFLOW_ROUTER_KEY`,
+    escopo `router:invoke`) e o JWT da pessoa em `x-adalink-user-token`.
   - **Motor à parte, opcional:** o app pode ter um segundo motor chamando o Vercel AI Gateway direto
-    (`@ai-sdk/gateway`, `AI_GATEWAY_API_KEY`). Ele é desligado por padrão, ligado por organização na configuração
-    do app e documentado num ADR. Mesmo nele, auditoria e consumo vão ao Adaflow (INT-11). Nunca o SDK do provedor
-    direto (IA-01).
+    (`@ai-sdk/gateway`, `AI_GATEWAY_API_KEY`).
+    - Desligado por padrão e ligado por organização na configuração do app.
+    - Documentado num ADR.
+    - Mesmo nele, auditoria e consumo vão ao Adaflow (INT-11).
+    - Nunca o SDK do provedor direto (IA-01).
 - **Verificar:** o base URL e a credencial das chamadas de IA; se existe o motor direto, se é opcional e se envia
   auditoria ao Adaflow.
-- **Referência:** `kit/docs/OPENAI-COMPAT.md`, `kit/docs/INTEGRATED-APPS-GUIDE.md` (seção 3.4, Router),
-  `kit/skills/adaflow-generic-chat/SKILL.md`
+- **Referência:**
+  - `kit/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.2 e 3.3 (especialistas), "Token de contexto nas chamadas MCP",
+    "Cofre de credenciais", "Aprovação humana" e 3.4 (Router).
+  - `kit/docs/OPENAI-COMPAT.md`
+  - `kit/skills/adaflow-assistants/SKILL.md`
 
 ### IA-03 · Um motor por pedido, sem troca silenciosa · O
 - **Regra:**
@@ -621,7 +639,7 @@ plataforma, que é o mais novo.
 
 | Tema | Decisão |
 |---|---|
-| Caminho da IA | Pelo Adaflow (`/v1/openai`, ou o Router quando o app precisa de tools, PDF ou imagem por URL); motor direto no Vercel AI Gateway só como opcional por organização (IA-02) |
+| Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP (o Router é a alternativa); motor direto no Vercel AI Gateway só como opcional por organização (IA-02) |
 | Nomes das variáveis | Prefixo `ADAFLOW_`, tabela do INT-13 |
 | `@adaflow/sdk` | Obrigatório, 0.9 ou mais novo (INT-12) |
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` (IA-03) |

@@ -526,7 +526,7 @@ validado por schema**, de **imagem ou PDF como entrada** e, às vezes, de
 | JSON por schema (`response_format`, `generateObject`) | Suportado: `json_schema` é aplicado e validado; fora do formato, o turno falha com `structured_output_invalid` | Use `response_format` normalmente. Com stream, o JSON chega num chunk só no fim do turno. |
 | Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user` | Envie em base64. URL `https` ainda não é aceita aqui. Modelo sem visão é trocado por um com visão. |
 | PDF na mensagem, ou imagem por URL `https` | Não suportado (`400`) | Use o Router (abaixo) ou extraia o texto no app. |
-| `tools` definidas pelo app | `400 unsupported_parameter` | Use o Router (abaixo), ou exponha as tools como servidor MCP e use um especialista (seção 3.2). |
+| `tools` definidas pelo app | `400 unsupported_parameter` | Exponha as tools como servidor MCP de um especialista (seções 3.2 e 3.3, token de contexto, cofre e aprovação humana): é o caminho do chat e dos agentes do Adaflow. Se o app precisa que as tool calls voltem para ele executar, use o Router (abaixo). |
 
 **Router da Adalink (`POST /v1/router/openai/chat/completions`).** Mesmo
 contrato OpenAI, com `tools`, `tool_choice` e `parallel_tool_calls` (as tool

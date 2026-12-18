@@ -177,6 +177,18 @@ Passo a passo:
    `POST /v1/auth/partner/handoff/exchange`, `GET /v1/auth/token` e
    `POST /v1/auth/sign-out`, mantendo o header `Origin` do browser.
 
+   > **CORS para `*.adalink.app`** (**disponível após o deploy de homolog do PR PR_LINK_AQUI**). Hoje o
+   > gateway libera `*.adalink.ai`, o `CORS_ORIGIN` e os domínios próprios
+   > cadastrados das organizações; um app em `*.adalink.app` chamando essas rotas
+   > direto do navegador falha no preflight, e por isso passa pelo proxy. Depois
+   > do deploy, o gateway libera `https://<app>.adalink.app` (um subdomínio, só
+   > https) direto do navegador **só** nessas três rotas, cada uma com o próprio
+   > método e **sem credenciais**: chame com `credentials: 'omit'`, autenticando
+   > pelo código no corpo ou pelo `Authorization: Bearer`. As demais rotas seguem
+   > o CORS de sempre. Com a sessão de 7 dias no backend do app
+   > (`backendSession` + `createSsoSessionProxy`), nada muda: a troca e a
+   > renovação continuam saindo do servidor do app.
+
    > **Se for implementar a renovação à mão** (sem `createSsoSession`), três
    > armadilhas já causaram loop infinito de redirect em produção — todas
    > invisíveis nos testes com 401 consistente e disparadas justamente quando
@@ -201,6 +213,122 @@ Passo a passo:
    > inacessível deve virar `503`, nunca `401` — instabilidade de rede não é
    > sessão morta, e um `401` falso derruba a sessão do usuário e alimenta o
    > ciclo acima.
+
+### Para qual app o token foi emitido (claim `azp`)
+
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**, e só depois que o ambiente ligar
+> `JWT_AUTHORIZED_PARTY_ENABLED` no user-service (desligada por padrão, até o
+> gateway que reconhece a claim estar no ar). Até lá, nenhum JWT traz `azp`.
+
+Todo JWT da plataforma sai com o mesmo `iss` e o mesmo `aud` (os dois iguais à
+URL do Adaflow; não mude a sua checagem de `aud`). Para o app saber que o token
+foi emitido para ele, e não para outro app integrado, o JWT renovado pela
+sessão `sso-app` (`GET /v1/auth/token`, passo 6) traz a claim OIDC **`azp`**
+(*authorized party*) com a **origem** do `redirect-url` validado no handoff
+(`https://meuapp.adalink.app`, sem caminho). O app recusa o JWT cujo `azp`
+exista e seja diferente da própria origem:
+
+```ts
+const identity = await verifier.verify(token); // createJwtVerifier: assinatura, iss, exp
+const azp = identity.claims.azp; // o SDK ainda não confere o azp: leia do payload
+if (azp !== undefined && azp !== 'https://meuapp.adalink.app') {
+  throw new Error('Token emitido para outro aplicativo');
+}
+```
+
+- O pedido do código (`POST /v1/auth/partner/handoff`, feito pela página de
+  handoff do Adaflow) passa a devolver também `token`, um JWT com o mesmo
+  `azp`, para a página entregar no `#sso_token=` no lugar do JWT do próprio
+  Adaflow. Até a página do Adaflow passar a usá-lo, o `#sso_token` continua
+  chegando sem `azp`.
+- Aceite token **sem** `azp` por enquanto e recuse só o `azp` **diferente**:
+  sessões abertas antes da claim não têm a origem. Depois que a claim estiver
+  ligada há mais de 7 dias (o prazo da sessão), o app pode exigir `azp`.
+- O JWT da sessão do navegador do Adaflow e o da credencial restrita do app
+  parceiro não têm `azp`.
+
+### Aviso de saída e de troca de papel (webhook da organização)
+
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**, inclusive o encerramento das sessões
+> descrito no fim desta seção. Até lá, o app só descobre a saída no próximo login, e a sessão
+> `sso-app` de 7 dias segue renovando o JWT de quem saiu.
+
+O app que entra pelo SSO não precisa esperar o próximo login para saber que a
+pessoa saiu da organização ou mudou de papel: a organização cadastra um
+**webhook de saída** e o Adaflow avisa na hora.
+
+**Cadastro** (JWT de quem tem `organizations.settings.update`, por padrão ADMIN;
+leitura com `organizations.settings.read`). Tudo vale só para a organização do
+token:
+
+```bash
+POST /v1/organizations/current/webhooks
+{"url": "https://meuapp.adalink.app/hooks/adaflow",
+ "events": ["organization.member.removed", "organization.member.role.changed"],
+ "description": "Meu app (produção)"}
+# 201 {"id": "...", "url": "...", "events": [...], "enabled": true,
+#      "secret": "whsec_..."}   <- só nesta resposta: guarde no app
+
+GET    /v1/organizations/current/webhooks          # lista, sem o segredo
+PATCH  /v1/organizations/current/webhooks/:id      # url, events, description, enabled
+DELETE /v1/organizations/current/webhooks/:id      # descarta as entregas pendentes
+```
+
+- A URL precisa ser **https pública** (sem IP interno, sem `localhost`, sem
+  usuário e senha). O endereço é conferido no cadastro e de novo a cada envio.
+- O webhook só recebe os tipos que listou em `events` (catálogo fechado: os
+  dois abaixo). Até 10 webhooks por organização (o 11º responde `409`).
+
+**Eventos.** O corpo é JSON, sem e-mail nem nome (identifique a pessoa pelo
+`userId`, que é o `sub` do JWT que o app já recebeu):
+
+```json
+{"id": "0193f1c2-...", "type": "organization.member.removed",
+ "occurredAt": "2026-12-18T12:00:00.000Z",
+ "data": {"organizationId": "...", "userId": "...", "previousRole": "MEMBER",
+          "reason": "removed"}}
+
+{"id": "0193f1c3-...", "type": "organization.member.role.changed",
+ "occurredAt": "2026-12-18T12:05:00.000Z",
+ "data": {"organizationId": "...", "userId": "...", "previousRole": "ADMIN",
+          "role": "MEMBER"}}
+```
+
+`reason` é `removed` (um administrador tirou a pessoa) ou `transferred` (ela foi
+movida para outra organização). Para o app os dois significam o mesmo: o acesso
+naquela organização acabou.
+
+**Verificação.** Cada POST traz:
+
+| Header | Valor |
+|---|---|
+| `X-Adalink-Signature` | `sha256=<hex>`, HMAC-SHA256 do **corpo cru** com o segredo |
+| `X-Adalink-Event-Id` | id do evento (o mesmo `id` do corpo) |
+| `X-Adalink-Event-Type` | tipo do evento |
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function assinaturaValida(rawBody: Buffer, header: string, secret: string): boolean {
+  const esperado = Buffer.from(`sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`);
+  const recebido = Buffer.from(header ?? '');
+  return esperado.length === recebido.length && timingSafeEqual(esperado, recebido);
+}
+```
+
+**Entrega "ao menos uma vez".** Responda `2xx` rápido (o envio desiste em 10
+segundos). Falha volta para a fila com espera crescente (1 min, 5 min, 30 min,
+2 h, 6 h, 12 h, 24 h) e, esgotada, a entrega fica como falha. Só `410 Gone`
+encerra na hora. Como a mesma entrega pode chegar mais de uma vez, **guarde o
+`id` e descarte repetição**. A ordem entre eventos não é garantida: compare o
+`occurredAt` se precisar.
+
+**O que o Adaflow já faz sozinho na remoção.** As sessões de credencial
+restrita da pessoa **naquela organização** (a `sso-app` de 7 dias do passo 6,
+a do app parceiro e a de CLI) são encerradas na mesma operação: o próximo
+`GET /v1/auth/token` do app responde `401`. Na troca de papel, a próxima
+renovação do JWT já sai com o papel novo. O webhook serve para o app agir antes
+disso (derrubar a sessão própria dele, limpar cache de permissão).
 
 > **Nota — `/sso/finish` não é para apps integrados.** Existe uma variante de
 > handoff (`/sso/finish#ott=...` + `POST /v1/auth/sso/handoff/exchange`) usada
@@ -326,7 +454,9 @@ funciona trocando apenas `baseURL` e API key. Documentação completa em
   - `<gatewayId>` do catálogo (ex.: `anthropic/claude-sonnet-4.6`) —
     passthrough genérico, sem especialista;
   - `assistant:<uuid>` — conversa com um **especialista** da organização
-    (detalhado abaixo).
+    (detalhado abaixo). `assistant:<slug>` (slug de especialista de
+    plataforma ou `externalId` do especialista provisionado pelo app) é
+    **disponível após o deploy de homolog do PR PR_LINK_AQUI**.
 - **Billing e governança valem integralmente**: saldo de créditos,
   model-policy e allowlist por centro de custo; cada turno emite
   `usage.recorded` (`metadata.source: 'openai-compat'`). Consumo em
@@ -335,10 +465,13 @@ funciona trocando apenas `baseURL` e API key. Documentação completa em
 > ⚠️ **Antes de migrar uma chamada de LLM para esta rota**, confira o contrato:
 > `response_format` (`text`, `json_object` e `json_schema`) é aplicado, e
 > imagem entra como `image_url` com `data:` URL na última mensagem `user`.
-> `tools`, `tool_choice` e qualquer campo fora do contrato respondem
-> `400 unsupported_parameter` com o nome do campo (antes eram descartados em
-> silêncio). Para `tools` definidas pelo app, imagem por URL `https` ou PDF,
-> veja a seção 3.4. Detalhes em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md).
+> Qualquer campo fora do contrato responde `400 unsupported_parameter` com o
+> nome do campo (antes era descartado em silêncio). Hoje `tools` e
+> `tool_choice` também respondem `400 unsupported_parameter`, e imagem por URL
+> `https` e PDF respondem `400`. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**:
+> `tools`/`tool_choice`/`parallel_tool_calls` com modelo do catálogo, PDF como
+> parte `file` e imagem por URL `https://` (abaixo e na seção 3.4). Detalhes em
+> [OPENAI-COMPAT.md](./OPENAI-COMPAT.md).
 
 Exemplo mínimo (passthrough genérico, SDK OpenAI):
 
@@ -360,6 +493,55 @@ const completion = await client.chat.completions.create({
 console.log(completion.choices[0].message.content);
 ```
 
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: os três recursos abaixo.
+
+**Imagem por URL.** Além de `data:` URL, `image_url.url` aceita `https://`
+público: a plataforma baixa a imagem com proteção contra SSRF (endereço interno,
+`http://`, redirect para fora de `https://`, tipo ou tamanho errado viram 400).
+Detalhes em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md#imagens-na-mensagem).
+
+**PDF na mensagem.** A última mensagem do usuário aceita a parte `file` do
+contrato OpenAI (`{"type":"file","file":{"filename":"x.pdf","file_data":"data:application/pdf;base64,..."}}`),
+até 5 PDFs de 10 MB, somando com as imagens no teto de 12 MB. O texto do PDF
+passa pelo DLP de entrada, e modelo sem PDF nativo é trocado como na imagem.
+Detalhes em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md#pdf-na-mensagem).
+
+**Ferramentas do próprio app (function calling).** Com modelo do catálogo, o
+app pode mandar `tools` (e `tool_choice`/`parallel_tool_calls`) no contrato
+clássico da OpenAI: o modelo decide chamar, a resposta devolve
+`message.tool_calls` com `finish_reason: "tool_calls"`, o app executa a
+ferramenta do lado dele e manda o resultado numa mensagem `role: "tool"` no
+próximo request, com o histórico inteiro. A plataforma nunca executa essas
+ferramentas. Saldo, política de modelo, `usage.recorded` (por ida e volta) e o
+DLP de entrada (também sobre o resultado da ferramenta e os argumentos) valem
+como em qualquer turno. Nesta versão não funciona com `assistant:<uuid>`,
+`chat_id`, stream AG-UI nem turno retomável (400 `unsupported_parameter`).
+Detalhes e limites em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md#ferramentas-do-app-tools-function-calling).
+
+```ts
+const tools = [
+  {
+    type: 'function' as const,
+    function: {
+      name: 'buscar_pedido',
+      description: 'Busca um pedido pelo número',
+      parameters: { type: 'object', properties: { numero: { type: 'string' } }, required: ['numero'] },
+    },
+  },
+];
+const messages: OpenAI.ChatCompletionMessageParam[] = [{ role: 'user', content: 'Como está o pedido 4512?' }];
+
+const first = await client.chat.completions.create({ model: 'anthropic/claude-sonnet-4.6', messages, tools });
+const call = first.choices[0].message.tool_calls?.[0];
+if (call) {
+  messages.push(first.choices[0].message);
+  const resultado = await buscarPedido(JSON.parse(call.function.arguments)); // executa no app
+  messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(resultado) });
+  const second = await client.chat.completions.create({ model: 'anthropic/claude-sonnet-4.6', messages, tools });
+  console.log(second.choices[0].message.content);
+}
+```
+
 ### 3.1 Quando usar a API genérica vs a API de assistants
 
 Os dois modos usam o mesmo endpoint (`POST /chat/completions`) — o que muda é
@@ -377,8 +559,8 @@ inteligência do agente**:
 | Critério | API de assistants (`assistant:<uuid>`) | API genérica (`<gatewayId>`) |
 |---|---|---|
 | Onde o agente é definido | **No Adaflow** (prompt, modelo, bases, skills) — fonte única, reutilizado pelo Adaflow e por todos os apps integrados | No código do seu app (o prompt vai no `messages[]` de cada request) |
-| RAG (bases de conhecimento) | **Ainda não por API** — as bases vinculadas só são consultadas no chat do Adaflow (ver seção 3.2) | Não |
-| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não |
+| RAG (bases de conhecimento) | Sim, quando o especialista tem `ragEnabled` — as bases vinculadas são consultadas também por API (ver seção 3.2) | Não |
+| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não (mas, **disponível após o deploy de homolog do PR PR_LINK_AQUI**, o app pode mandar as próprias ferramentas em `tools`, executadas por ele) |
 | Memória / histórico | Sim — `chat_id` reidrata a conversa do especialista server-side | Stateless por natureza (o `chat_id` guarda histórico, mas sem contexto de especialista) |
 | Manutenção do prompt | Central, no Adaflow — ajustes valem para todos os apps sem deploy | Cada app mantém (e versiona) o próprio prompt |
 | Casos típicos | Assistente de vendas embutido no seu app, copiloto de suporte, qualquer agente que também atende usuários pelo Adaflow | Classificação, extração de campos, sumarização, tradução, moderação — transformações pontuais de texto |
@@ -423,8 +605,11 @@ especialista tem vale na resposta:
 > são consultadas, como no chat da UI. Especialista com `ragEnabled: false`
 > continua sem RAG.
 
-**Passo 1 — descobrir o UUID do especialista.** Especialistas não aparecem em
-`GET /v1/openai/models` (limitação do M1); liste-os pela API da plataforma:
+**Passo 1 — descobrir o especialista.** Hoje os especialistas não aparecem em
+`GET /v1/openai/models`; liste-os pela API da plataforma. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**:
+`GET /v1/openai/models` lista, depois do catálogo, os especialistas que a
+credencial pode usar como `assistant:<uuid>` (com `name` e `description`), com a
+mesma visibilidade da conversa.
 
 ```bash
 # Com usuário logado (JWT)
@@ -443,8 +628,12 @@ ter permissão de leitura de especialistas. Na prática, como o UUID muda
 raramente, configurar o `assistant:<uuid>` por variável de ambiente costuma
 bastar.
 
-Use o `id` (UUID) retornado — `assistant:<slug>` não é suportado no M1,
-apenas `assistant:<uuid>`.
+Use o `id` (UUID) retornado como `assistant:<uuid>`. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**:
+`model` aceita também `assistant:<slug>`, com o slug de um especialista de
+plataforma ou o `externalId` com que o app criou o especialista da pessoa
+(`PUT /v1/specialists/external/:externalId`), por exemplo
+`assistant:elos:elo-42`. Assim o app não precisa guardar o UUID. Especialista da
+organização criado pela tela não tem slug: use o UUID.
 
 **Passo 2 — conversar, mantendo memória com `chat_id`.** Sem `chat_id` cada
 request é stateless (o `messages[]` é a fonte da verdade do turno). Com
@@ -522,19 +711,80 @@ validado por schema**, de **imagem ou PDF como entrada** e, às vezes, de
 | Precisa de | Situação hoje no `/v1/openai` | O que fazer |
 |---|---|---|
 | JSON por schema (`response_format`, `generateObject`) | Suportado: `json_schema` é aplicado e validado; fora do formato, o turno falha com `structured_output_invalid` | Use `response_format` normalmente. Com stream, o JSON chega num chunk só no fim do turno. |
-| Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user` | Envie em base64. URL `https` ainda não é aceita aqui. Modelo sem visão é trocado por um com visão. |
-| PDF na mensagem, ou imagem por URL `https` | Não suportado (`400`) | Extraia o texto no app, ou suba o PDF num repositório de conhecimento do especialista (seção 4) e use o RAG. Imagem: baixe e envie como `data:` URL. |
-| `tools` definidas pelo app | `400 unsupported_parameter` | Exponha as tools como servidor MCP de um especialista (seções 3.2 e 3.3, token de contexto, cofre e aprovação humana): é o caminho do chat e dos agentes do Adaflow, usado por Elos, Rabisco e Equilibra. O servidor MCP precisa de URL pública (`streamable-http` ou `sse`); a ferramenta tem até 60 s; permissão negada volta como resultado `isError` com o motivo. |
+| Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user`. URL `https://` pública: **disponível após o deploy de homolog do PR PR_LINK_AQUI** (download no servidor com proteção contra SSRF) | Envie em base64; depois do deploy, pode mandar a URL `https://`. Modelo sem visão é trocado por um com visão. |
+| PDF na mensagem | Hoje `400`. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: parte `file` com `data:application/pdf;base64,...`, até 5 PDFs de 10 MB, no mesmo teto de 12 MB das imagens, com o texto passando pelo DLP | Até o deploy: extraia o texto no app, ou suba o PDF num repositório de conhecimento do especialista (seção 4) e use o RAG. Depois: mande o PDF na última mensagem `user`. |
+| `tools` definidas pelo app | Hoje `400 unsupported_parameter`. **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: `tools`/`tool_choice`/`parallel_tool_calls` só com modelo do catálogo, sem `chat_id`, AG-UI nem turno retomável; o app executa a ferramenta | Ferramenta que lê ou escreve dados do app, usada também no chat do Adaflow: exponha como servidor MCP de um especialista (seção 3.2): é o caminho do chat e dos agentes do Adaflow, usado por Elos, Rabisco e Equilibra. O servidor MCP precisa de URL pública (`streamable-http` ou `sse`); a ferramenta tem até 60 s; permissão negada volta como resultado `isError` com o motivo. Ferramenta que só faz sentido dentro do app, numa chamada a modelo do catálogo: `tools` depois do deploy. |
 
-**Aprovação humana e saída estruturada não cabem na mesma chamada.** A pausa
-para aprovação de ferramenta só existe no stream AG-UI
-(`stream_options.event_format: "ag-ui"`), e o AG-UI recusa `response_format`.
-Separe: a extração com `response_format` numa chamada, e a conversa que age
-com ferramentas e aprovação em outra.
+**Aprovação humana e saída estruturada.** A pausa para aprovação de ferramenta
+só existe no stream AG-UI (`stream_options.event_format: "ag-ui"`). Hoje o
+AG-UI recusa `response_format`: separe a extração com `response_format` numa
+chamada e a conversa que age com ferramentas e aprovação em outra.
+**Disponível após o deploy de homolog do PR PR_LINK_AQUI**: o AG-UI aceita `response_format` junto com a
+aprovação. Ferramentas e pedidos de aprovação chegam ao vivo, o texto é retido
+e, no fim do turno (depois da aprovação), sai uma mensagem com o JSON inteiro
+seguida de `CUSTOM` `structured_output`; fora do formato, `RUN_ERROR` com
+`code: "structured_output_invalid"`. Aí o app que precisa de aprovação e de
+JSON faz uma chamada só. Detalhes em
+[OPENAI-COMPAT.md](./OPENAI-COMPAT.md#saída-estruturada-response_format).
 
 Ao migrar uma pipeline, **teste com um caso em que o formato importa** (um
 schema com enum ou campo obrigatório) — um teste feliz em que o modelo "por
 acaso" responde JSON não prova nada.
+
+### 3.5 Ferramentas MCP do app: DLP e lista de ferramentas
+
+> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Até lá, as regras DLP da organização
+> não passam pelos argumentos nem pelo resultado das ferramentas MCP, e a lista
+> de ferramentas some do cache depois de 10 minutos sem uso.
+
+**DLP nas ferramentas MCP.** As regras DLP da organização (Segurança → DLP)
+valem também para as ferramentas MCP, nos dois sentidos: o que o modelo manda
+para o servidor MCP do app e o que o servidor devolve para o modelo. Não há
+configuração no app: vale o que a organização já marcou em cada regra.
+
+| Ação da regra | Argumentos (indo para o servidor) | Resultado (voltando ao modelo) |
+|---|---|---|
+| Bloquear | A chamada **não chega** ao servidor | O servidor executa, mas o resultado é descartado |
+| Mascarar | O servidor recebe o trecho como `[REDACTED:TIPO]` | O modelo recebe o trecho como `[REDACTED:TIPO]` |
+| Só alertar | Passa igual; o incidente é registrado | Passa igual; o incidente é registrado |
+
+- No bloqueio, a ferramenta volta com `errorCode: "MCP_DLP_BLOCKED"` e uma
+  frase em português dizendo se ela rodou ou não. O modelo explica ao usuário
+  sem repetir o dado e não tenta de novo com os mesmos dados.
+- Só os **valores** do JSON passam pelo DLP. Os nomes dos campos, o base64 de
+  imagem e de áudio e o `blob` de recurso ficam de fora. A máscara troca o
+  trecho dentro do valor e mantém a estrutura: um número mascarado chega como
+  texto.
+- O switch "permitir dados sensíveis na geração" vale como no chat: Mascarar
+  passa sem mascarar (só registra). Bloquear continua bloqueando.
+- Cada ocorrência vira um incidente DLP com `resourceType` `McpToolCall`
+  (argumentos) ou `McpToolResult` (resultado) e `resourceId`
+  `<serverId>:<nome da ferramenta>`. A trilha `mcp.tool.executed` leva o que
+  o DLP fez (`metadata.dlp`) sem o conteúdo.
+- A aprovação humana acontece antes do DLP: quem aprova vê os argumentos como o
+  modelo mandou, e o DLP é aplicado no envio. Um argumento bloqueado não sai
+  nem depois de aprovado.
+- O guard de DLP é dependência obrigatória do executor de ferramentas MCP: sem
+  ele, o serviço não sobe, em vez de rodar sem DLP em silêncio. Se o serviço de
+  DLP estiver fora, a chamada segue sem DLP, como no resto da plataforma; com
+  `DLP_FAIL_CLOSED=true`, ela é bloqueada. `MCP_TOOL_DLP_ENABLED=false`
+  (agents-service) desliga só este ponto.
+- **Para o servidor MCP do app:** não dependa de receber o dado sensível em
+  claro. Um campo pode chegar como `[REDACTED:CPF]`. Valide e devolva um erro
+  de argumento legível (o modelo corrige a chamada no mesmo turno) em vez de
+  falhar sem explicação.
+
+**Lista de ferramentas em cache.** A plataforma guarda a lista de ferramentas
+de cada servidor MCP por 10 minutos. Passado esse prazo, a lista vencida ainda
+serve o turno na hora e a busca nova sai em segundo plano, por até 24 horas
+(`CHAT_MCP_MAX_STALE_SEC` no chat-service; `0` volta ao comportamento
+anterior). Só o primeiro acesso, ou o servidor parado mais que a janela, ainda
+espera a listagem (até 5 s); no estouro, o turno segue sem as ferramentas MCP.
+Mudança no servidor (criado, alterado, desligado, removido) invalida a lista
+na hora, e a execução de cada ferramenta continua passando pelo gate de
+visibilidade e pelo estado do servidor. Para o app: mantenha o `tools/list` do
+servidor MCP rápido, e lembre que ferramenta nova só aparece depois da
+revalidação ou de uma mudança no cadastro do servidor.
 
 ---
 

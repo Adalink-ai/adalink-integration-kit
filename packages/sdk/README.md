@@ -186,8 +186,13 @@ Limitações da rota (detalhes em [OPENAI-COMPAT.md](../../docs/OPENAI-COMPAT.md
 - **Saída estruturada** — `response_format` (`json_schema`) é aplicado e
   validado; fora do formato, `structured_output_invalid`.
 - **Imagem** — só `data:` URL na última mensagem `user`; URL `https` e PDF → `400`.
+  Disponível após o deploy de homolog do PR PR_LINK_AQUI: imagem por URL
+  `https://` e PDF como parte `file` (o `client.chat` deste SDK continua só
+  texto; use o SDK OpenAI apontado para `/v1/openai` para mandar essas partes).
 - **Sem `tools` do cliente** — `400 unsupported_parameter`; para tools do app,
   use um especialista com o servidor MCP do app (seção 3.4 do guia).
+  Disponível após o deploy de homolog do PR PR_LINK_AQUI: `tools`/`tool_choice`
+  com modelo do catálogo, executadas pelo app (seção 3 do guia).
 - **`finish_reason: 'length'`** = resposta truncada por `maxTokens`.
 - **`usage`** vem real ou omitido, nunca zerado.
 

@@ -191,8 +191,12 @@ paths:
         do header `x-chat-id` da resposta (pode diferir do enviado) com só a
         mensagem nova.
 
-        Limites desta rota: só texto (sem imagem ou PDF), sem `tools` do
-        cliente e sem saída estruturada (`response_format` é ignorado).
+        Esta spec descreve só mensagens de texto, sem `response_format` nem
+        `tools`. A rota em si já aplica e valida `response_format` e aceita
+        imagem como `data:` URL (contrato completo em docs/OPENAI-COMPAT.md do
+        integration-kit). Disponível após o deploy de homolog do PR
+        PR_LINK_AQUI: `tools` com modelo do catálogo, PDF, imagem por URL
+        `https://` e `assistant:<slug>`.
       requestBody:
         required: true
         content:

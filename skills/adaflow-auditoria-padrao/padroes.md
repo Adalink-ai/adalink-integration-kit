@@ -9,6 +9,11 @@ Fonte única dos padrões que todo app da Adalink segue para ser mantido pela eq
   - **O** = obrigatório em todo app. Fora dele, é não conformidade.
   - **R** = recomendado. Fora dele, é melhoria.
   - **D** = depende de decisão ainda aberta. Hoje não há nenhum item D; as decisões de 18/12/2026 estão no fim.
+- **Recurso em homologação**: item ou trecho marcado "(após o deploy do PR PR_LINK_AQUI)" depende de um recurso da plataforma
+  que ainda não está em produção. O PR PR_LINK_AQUI fica disponível primeiro no deploy de homolog. Enquanto a marca
+  estiver no catálogo, a auditoria avalia o item normalmente, mas a falta dele vira requisito **P3** com a nota
+  "recurso da plataforma em homologação", e o "Como corrigir" diz que só vale depois do deploy. Quando o recurso
+  chegar a produção, a marca sai deste catálogo e passa a valer o nível do item.
 - **Verificar**: como a auditoria confere o item (arquivo, comando ou busca).
 - **Corrigir**: o caminho para entrar no padrão.
 - **Referência**: onde o padrão já está implementado.
@@ -48,7 +53,8 @@ plataforma, que é o mais novo.
   - O JWT do repasse é validado no servidor: assinatura EdDSA pela JWKS do Adaflow (`/v1/auth/jwks`), `iss`
     conferido e expiração respeitada (15 min).
   - O fragmento nunca é aceito sem verificação.
-  - O JWT não tem `aud` por app, então o app não pode presumir que o token foi emitido para ele.
+  - Todo JWT da plataforma sai com `aud` igual ao `iss` (a URL do Adaflow), então o `aud` não diz para qual app o
+    token foi emitido. Não troque a checagem de `aud`: quem diz o app é a claim `azp` (INT-14).
 - **Verificar:** existe um verificador (`createJwtVerifier`, `jose` `jwtVerify` com JWKS remoto, ou equivalente)
   com issuer configurado. Não há leitura de claims sem verificação.
 - **Corrigir:** `createJwtVerifier` do `@adaflow/sdk` ou `jose` com `createRemoteJWKSet`, mais issuer vindo do
@@ -61,7 +67,11 @@ plataforma, que é o mais novo.
 - **Regra:**
   - O `sso_code` (uso único, 3 min, amarrado à origem) é trocado no servidor em
     `POST /v1/auth/partner/handoff/exchange`, sem cookie, e devolve a sessão `sso-app` de 7 dias.
-  - App em `*.adalink.app` faz a troca pelo próprio backend, porque o CORS do gateway só libera `*.adalink.ai`.
+  - A troca sai do backend do app por causa do INT-04 (sessão só no backend), não só por CORS. Hoje o CORS do
+    gateway libera `*.adalink.ai`, e app em `*.adalink.app` não alcança essas rotas pelo navegador. (após o deploy do PR PR_LINK_AQUI):
+    o gateway passa a liberar `https://<app>.adalink.app`, sem credenciais, só em
+    `POST /v1/auth/partner/handoff/exchange`, `GET /v1/auth/token` e `POST /v1/auth/sign-out`. Isso não autoriza
+    trocar o código nem guardar a sessão de 7 dias no navegador.
 - **Verificar:** chamada a `handoff/exchange` a partir do servidor, não do navegador.
 - **Corrigir:** endpoint de callback no backend que recebe o código e faz a troca.
 - **Referência:**
@@ -122,6 +132,7 @@ plataforma, que é o mais novo.
   - O tenant do app sai do `organizationId` do token verificado, nunca do corpo ou da query do pedido.
   - Organização sem tenant provisionado é recusada com erro explícito.
   - Membro removido no app não volta só por entrar pelo SSO.
+  - Pessoa que sai da organização no Adaflow perde o acesso no app sem esperar o próximo login (webhook, INT-15).
 - **Verificar:** onde o tenant é resolvido. Não pode haver `organizationId` lido do body.
 - **Corrigir:** resolver o tenant no callback do SSO e guardá-lo na sessão do servidor.
 - **Referência:** `obracheck/.../adaflow-complete-handoff.ts` (`organization_not_provisioned`)
@@ -186,6 +197,43 @@ plataforma, que é o mais novo.
   - Só o endereço público do Adaflow pode ir ao front, como `NEXT_PUBLIC_ADAFLOW_URL`.
 - **Verificar:** o `.env.example` do app e as leituras de ambiente.
 
+### INT-14 · Token emitido para este app (`azp`) · O (após o deploy do PR PR_LINK_AQUI)
+- **Regra:**
+  - Com a claim ligada no ambiente (`JWT_AUTHORIZED_PARTY_ENABLED` no user-service, desligada por padrão), o JWT
+    renovado pela sessão `sso-app` traz `azp` com a origem do `redirect-url` validado no handoff
+    (`https://<app>.adalink.app`, sem caminho).
+  - Depois da verificação do INT-02, o servidor do app recusa o JWT cujo `azp` exista e seja diferente da própria
+    origem.
+  - Token sem `azp` ainda é aceito: sessões abertas antes da claim e o `#sso_token` do handoff não o trazem. O app
+    só passa a exigir `azp` depois que a claim estiver ligada no ambiente há mais de 7 dias (o prazo da sessão).
+  - A origem esperada vem da configuração do app, nunca do próprio token ou do pedido.
+- **Verificar:** `git grep -n azp` no código do servidor; a comparação acontece depois do `createJwtVerifier` (ou
+  equivalente) e antes de criar a sessão local.
+- **Corrigir:** o `createJwtVerifier` do `@adaflow/sdk` ainda não confere `azp`; leia `identity.claims.azp` e
+  compare com a origem pública do app. Exemplo em `kit/docs/INTEGRATED-APPS-GUIDE.md`, "Para qual app o token foi
+  emitido (claim `azp`)".
+- **Referência:** `adalink-platform/apps/user-service/src/lib/jwt-authorized-party.ts`
+
+### INT-15 · Saída e troca de papel pelo webhook da organização · O (após o deploy do PR PR_LINK_AQUI)
+- **Regra:**
+  - O app recebe o webhook de saída da organização (`POST /v1/organizations/current/webhooks`, cadastrado por quem
+    tem `organizations.settings.update`) com os eventos `organization.member.removed` e
+    `organization.member.role.changed`.
+  - O endpoint confere `X-Adalink-Signature` (`sha256=<hex>`, HMAC-SHA256 do **corpo cru**) em tempo constante,
+    antes de qualquer efeito.
+  - Descarta repetição pelo `id` do evento (`X-Adalink-Event-Id`): a entrega é "ao menos uma vez" e sem ordem
+    garantida.
+  - Responde `2xx` em menos de 10 s e faz o trabalho pela outbox ou fila (ARQ-06).
+  - Em `organization.member.removed`, encerra a sessão local da pessoa (`userId` = `sub` do JWT) naquela
+    organização. Em `organization.member.role.changed`, limpa o cache de permissão; o papel do Adaflow continua não
+    sendo permissão no app (INT-07).
+  - O segredo `whsec_...` é de cada organização: fica cifrado por organização (SEG-04), nunca em código.
+- **Verificar:** `git grep -n "X-Adalink-Signature\|organization.member.removed"`; a rota usa o corpo cru na
+  assinatura, compara com `timingSafeEqual` e grava o `id` do evento.
+- **Corrigir:** seguir `kit/docs/INTEGRATED-APPS-GUIDE.md`, "Aviso de saída e de troca de papel (webhook da
+  organização)", que traz a verificação da assinatura.
+- **Referência:** `adalink-platform/apps/user-service/src/domain/organization-webhooks/`
+
 ---
 
 ## IA: inteligência artificial
@@ -203,6 +251,9 @@ plataforma, que é o mais novo.
 - **Regra:** a IA do app passa pelo Adaflow, que aplica créditos, model-policy, DLP e governança da organização.
   - **`/v1/openai`** (`ADAFLOW_GATEWAY_URL`): chat com `model: <id do modelo>` ou com especialista
     (`model: assistant:<uuid>`), saída estruturada (`response_format` com `json_schema`) e imagem como `data:` URL.
+    (após o deploy do PR PR_LINK_AQUI): também `assistant:<slug>` (slug de plataforma ou `externalId` do especialista
+    provisionado pelo app), especialistas listados em `GET /v1/openai/models`, imagem por URL `https://`, PDF como
+    parte `file` e `tools` do app com modelo do catálogo (IA-07).
   - **Ferramentas do app: especialista com MCP (caminho preferido).** É o mesmo caminho do chat e dos agentes do
     Adaflow:
     - O app expõe as próprias ferramentas como servidor MCP, cadastrado na organização com `contextTokenEnabled`.
@@ -215,13 +266,20 @@ plataforma, que é o mais novo.
     - Usa o cofre (`/v1/mcp-secrets/resolve`) para credenciais.
     - Liga a aprovação humana (`approval-policy`) nas ferramentas que escrevem. A aprovação aparece no stream AG-UI
       e é respondida em `POST /v1/pending-actions/:id/approve` ou `/deny`.
+    - (após o deploy do PR PR_LINK_AQUI): aceita argumento mascarado pelo DLP da organização (`[REDACTED:TIPO]`) e devolve
+      erro de argumento legível, sem quebrar; não depende de receber dado sensível em claro. Bloqueio de DLP volta
+      ao modelo como `MCP_DLP_BLOCKED`.
   - **Limites a respeitar no desenho:**
     - O servidor MCP precisa de URL pública (`streamable-http` ou `sse`).
     - A ferramenta tem até 60 s.
     - Permissão negada volta como resultado `isError` com o motivo, e o modelo explica à pessoa.
-    - Aprovação humana só existe no stream AG-UI, que recusa `response_format`: extração estruturada e conversa com
-      ação são chamadas separadas.
-    - PDF não entra na mensagem: extraia o texto no app ou suba no repositório de conhecimento do especialista (RAG).
+    - Aprovação humana só existe no stream AG-UI. Hoje ele recusa `response_format`: extração estruturada e
+      conversa com ação são chamadas separadas. (após o deploy do PR PR_LINK_AQUI): o AG-UI aceita `response_format` junto
+      com a aprovação, numa chamada só.
+    - Hoje PDF não entra na mensagem: extraia o texto no app ou suba no repositório de conhecimento do especialista
+      (RAG). (após o deploy do PR PR_LINK_AQUI): parte `file` com o PDF em base64 (IA-07).
+    - `tools` do app não se misturam com especialista: com `assistant:` respondem
+      `400 unsupported_parameter`. Para ferramenta usada pelo especialista, o caminho continua sendo o MCP.
   - **Tarefas agendadas** usam a API de agentes autônomos com o especialista, ou o `/v1/openai` com o token do app
     (cobrança na organização dona do token).
   - **Router** (`/v1/router/*`): em preparação na plataforma. Não usar até ser liberado para apps.
@@ -234,8 +292,9 @@ plataforma, que é o mais novo.
 - **Verificar:** o base URL e a credencial das chamadas de IA; se existe o motor direto, se é opcional e se envia
   auditoria ao Adaflow.
 - **Referência:**
-  - `kit/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.2 e 3.3 (especialistas), "Token de contexto nas chamadas MCP",
-    "Cofre de credenciais", "Aprovação humana" e 3.4.
+  - `kit/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.2 (especialistas), 3.4 e 3.5 (DLP nas ferramentas MCP).
+  - `adalink-platform/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.3 (especialista provisionado pelo app), "Token de
+    contexto nas chamadas MCP", "Cofre de credenciais" e "Aprovação humana", que o guia do kit ainda não espelha.
   - `kit/docs/OPENAI-COMPAT.md`
   - `kit/skills/adaflow-assistants/SKILL.md`
 
@@ -269,6 +328,28 @@ plataforma, que é o mais novo.
 ### IA-06 · IA testada sem rede · R
 - **Regra:** testes com modelo roteirizado determinístico e avaliação com dataset sintético.
 - **Referência:** `obracheck/AGENTS.md` (seção 4)
+
+### IA-07 · Recursos nativos do `/v1/openai` no lugar de contornos · R (após o deploy do PR PR_LINK_AQUI)
+- **Regra:** o app usa o que o `/v1/openai` já faz, com a governança da organização, em vez de reimplementar:
+  - **Ferramenta que só existe no app**, numa chamada com modelo do catálogo: `tools`/`tool_choice` (function
+    calling). O app executa a ferramenta e devolve o resultado numa mensagem `role: "tool"`, com o histórico
+    inteiro. Nada de pedir no prompt um JSON de "ação" e interpretá-lo à mão. Não vale com `assistant:`, `chat_id`,
+    AG-UI nem turno retomável; ferramenta que o especialista ou o chat do Adaflow também usam vai por MCP (IA-02).
+  - **PDF**: parte `file` (`data:application/pdf;base64,...`, até 5 de 10 MB, teto de 12 MB com as imagens). O texto
+    passa pelo DLP da organização.
+  - **Imagem pública**: URL `https://` em `image_url`. A plataforma baixa com proteção contra SSRF; se o app baixar
+    por conta própria, vale o SEG-03.
+  - **Aprovação e JSON**: uma chamada só, no stream AG-UI com `response_format`.
+  - **Especialista provisionado pelo app**: `model: assistant:<externalId>`, sem guardar UUID; para listar, use
+    `GET /v1/openai/models`.
+- **Verificar:** bibliotecas de PDF (`pdf-parse`, `pdfjs-dist`, `unpdf`) alimentando chamada de IA; `JSON.parse` do
+  texto do modelo para decidir ação; download de imagem no app só para virar base64; duas chamadas para aprovação e
+  extração do mesmo turno; listagem de `/v1/specialists` só para achar o UUID.
+- **Corrigir:** trocar o contorno pelo recurso, seguindo `kit/docs/OPENAI-COMPAT.md` ("Ferramentas do app", "PDF
+  na mensagem", "Imagens na mensagem", "Saída estruturada") e o passo a passo das skills `adaflow-generic-chat` e
+  `adaflow-assistants`.
+- **Referência:** `adalink-platform/apps/chat-service/src/application/openai-compat/` (`compat-app-tools.ts`,
+  `compat-image-url-fetcher.service.ts`, `normalize-compat-messages.ts`)
 
 ---
 

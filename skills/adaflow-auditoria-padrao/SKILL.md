@@ -66,6 +66,8 @@ próprio repositório.
   - `console.log`;
   - SDKs de provedor de IA (`openai`, `@anthropic-ai/sdk`, `@google/generative-ai`) e URLs de provedor;
   - `sso/handoff`, `handoff/exchange` e `jwks`;
+  - `azp`, `X-Adalink-Signature` e `organization.member.removed`;
+  - bibliotecas de PDF (`pdf-parse`, `pdfjs-dist`, `unpdf`) e `JSON.parse` do texto do modelo;
   - `organizationId` lido do corpo do pedido;
   - `role` do token usado em guard;
   - `fetch(` com URL dinâmica;
@@ -115,11 +117,11 @@ Código que existe mas não está ligado (escrito e testado, mas fora da composi
 | 6 Testes | TST-01 a TST-04 |
 | 7 Usabilidade e acessibilidade | UX-02, UX-03 |
 | 8 Performance | consultas N+1, listas sem paginação, bundle (avaliar pela leitura) |
-| 9 Segurança (peso 2) | SEG-01 a SEG-09, INT-02 a INT-10 |
+| 9 Segurança (peso 2) | SEG-01 a SEG-09, INT-02 a INT-10, INT-14, INT-15 |
 | 10 Privacidade e LGPD | SEG-08, SEG-10 |
 | 11 Banco e dados | SEG-02, SEG-07, OPS-04 |
 | 12 API e contratos | ARQ-04, ARQ-08 |
-| 13 IA e agente | IA-01 a IA-06 |
+| 13 IA e agente | IA-01 a IA-07 |
 | 14 Resiliência e operação | ARQ-06, OPS-06 |
 | 15 Front-end | UX-01 a UX-05, SEG-09 |
 | 16 DX e CI | PRO-02, PRO-03, PRO-05, OPS-01, OPS-02 |
@@ -147,7 +149,8 @@ Siga `modelo-prd.md` à risca.
   - Integração **incompleta** (ex.: SSO escrito mas não ligado) sem exposição é P1, não P0.
   - **P1:** demais itens O de INT, SEG, IA e ARQ, e TST-02.
   - **P2:** demais itens O (QUA, TST, OPS, PRO, DOC, UX).
-  - **P3:** itens R.
+  - **P3:** itens R, e itens ou trechos marcados "após o deploy do PR ..." no catálogo (recurso da plataforma em
+    homologação), com a nota "recurso da plataforma em homologação".
 - **"Como corrigir"** é concreto, para outro dev executar sem você:
   - arquivos do próprio repositório a criar ou alterar;
   - passos em ordem;

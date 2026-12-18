@@ -55,12 +55,16 @@ O PRD traz:
 Nível **O** = obrigatório; **R** = recomendado. Detalhe de
 cada item em [`padroes.md`](../skills/adaflow-auditoria-padrao/padroes.md).
 
+\* Recurso da plataforma em homologação: disponível após o deploy de homolog do PR PR_LINK_AQUI, ainda não em
+produção. Até chegar a produção, a auditoria cobra o item como P3, com a nota "recurso da plataforma em
+homologação"; depois, vale o nível da tabela.
+
 ### INT: integração com a plataforma Adalink (Adaflow)
 
 | Id | Padrão | Nível |
 |---|---|---|
 | INT-01 | Entrada pelo repasse SSO do Adaflow (`/sso/handoff`), sem autenticação paralela incompatível | O |
-| INT-02 | JWT validado no servidor pela JWKS (EdDSA, `iss`, expiração); o token não tem `aud` por app | O |
+| INT-02 | JWT validado no servidor pela JWKS (EdDSA, `iss`, expiração); o `aud` é igual ao `iss` em todo token e não diz o app | O |
 | INT-03 | `sso_code` trocado no servidor (`POST /v1/auth/partner/handoff/exchange`) | O |
 | INT-04 | Sessão de 7 dias só no backend (`backendSession` + `createSsoSessionProxy`); nada de sessão ou credencial em `localStorage` ou `NEXT_PUBLIC_*` | O |
 | INT-05 | Fragmento limpo com `replaceState`, estado anti-CSRF em cookie `httpOnly` curto, sem `/sso/finish` | O |
@@ -72,17 +76,20 @@ cada item em [`padroes.md`](../skills/adaflow-auditoria-padrao/padroes.md).
 | INT-11 | Auditoria, governança, compliance e DLP enviadas ao Adaflow pela outbox (`audit.ingest`, `recordAppAccess`) | O |
 | INT-12 | `@adaflow/sdk` 0.9 ou mais novo obrigatório, com versão fixada | O |
 | INT-13 | Variáveis com prefixo `ADAFLOW_` (`ADAFLOW_URL`, `ADAFLOW_GATEWAY_URL`, `ADAFLOW_JWKS_URL`, `ADAFLOW_JWT_ISSUER`, `ADAFLOW_APP_SLUG`, `ADAFLOW_APP_TOKEN`, `ADAFLOW_SSO_REDIRECT_HOSTS`, `ADAFLOW_SESSION_SECRET`…) | O |
+| INT-14 | Recusar o JWT com `azp` diferente da origem do app; aceitar sem `azp` até a claim estar ligada há mais de 7 dias | O\* |
+| INT-15 | Webhook da organização (`organization.member.removed` e `organization.member.role.changed`) com HMAC conferido, idempotência pelo `id` e sessão local encerrada na saída | O\* |
 
 ### IA
 
 | Id | Padrão | Nível |
 |---|---|---|
 | IA-01 | Nunca chamar provedor de modelo direto (sem SDK nem URL de OpenAI, Anthropic, Google etc.) | O |
-| IA-02 | IA pelo Adaflow: `/v1/openai` (modelo ou especialista, saída estruturada, imagem); ferramentas do app como servidor MCP de um especialista; motor direto no Vercel AI Gateway só opcional, por organização | O |
+| IA-02 | IA pelo Adaflow: `/v1/openai` (modelo ou especialista, saída estruturada, imagem); ferramentas do app como servidor MCP de um especialista, que aceita argumento mascarado pelo DLP\*; motor direto no Vercel AI Gateway só opcional, por organização | O |
 | IA-03 | Um motor por pedido, escolhido por organização na configuração do app, sem troca silenciosa | O |
 | IA-04 | Conteúdo externo cercado como dado; IA sugere, regras e pessoas decidem; resultado com origem e confiança | O |
 | IA-05 | Interruptor (`AI_ENABLED`), orçamento e runbook para desligar a IA | O |
 | IA-06 | Testes de IA com modelo roteirizado e dataset sintético | R |
+| IA-07 | Recursos nativos do `/v1/openai` no lugar de contornos: `tools` com modelo do catálogo, PDF como parte `file`, imagem por URL `https://`, aprovação e JSON numa chamada AG-UI, `assistant:<externalId>` | R\* |
 
 ### SEG: segurança e dados
 
@@ -239,6 +246,9 @@ Retrato do levantamento de 18/12/2026, para orientar quem for adequar cada um.
     sem SSRF, chave de cifra única, versões com `^` e dependência baixada de URL.
 - **integration-kit:** em 18/12/2026, o `@adaflow/sdk` 0.9 passou a guardar a sessão de 7 dias no backend do app
   (`backendSession` e `createSsoSessionProxy`), e o contrato do `/v1/openai` foi sincronizado com a plataforma.
+  Depois, o kit passou a documentar as evoluções do PR PR_LINK_AQUI (ferramentas do app, PDF, imagem por URL,
+  `assistant:<slug>`, DLP nas ferramentas MCP, `azp`, webhook de membro e CORS de `*.adalink.app`), que entraram no
+  padrão como INT-14, INT-15 e IA-07.
 
 ## Manter este padrão
 

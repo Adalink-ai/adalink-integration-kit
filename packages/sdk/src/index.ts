@@ -15,6 +15,8 @@ export { buildHandoffUrl, consumeSsoFragment, consumeSsoToken } from './sso.js';
 export type { ConsumeSsoTokenOptions, SsoFragment } from './sso.js';
 export { createSsoSession, readJwtExpMs } from './sso-session.js';
 export type { SsoSession, SsoSessionOptions } from './sso-session.js';
+export { createSsoSessionProxy } from './sso-session-proxy.js';
+export type { SsoSessionProxy, SsoSessionProxyOptions } from './sso-session-proxy.js';
 export { createJwtVerifier, AdaflowTokenError } from './jwt-verifier.js';
 export type {
   AdaflowIdentity,

@@ -105,6 +105,40 @@ session.completeLogin(); // na página de callback: consome #sso_token/#sso_code
 const res = await session.fetch('https://zeus.adalink.app/v1/autonomous-agents');
 ```
 
+### Sessão de 7 dias no backend do app (recomendado, 0.9+)
+
+O guia da plataforma pede que a sessão de 7 dias (`sso-app`) fique só no
+backend do app. Com `backendSession: true`, a troca do `#sso_code`, a
+renovação e a saída passam pelo backend do app, que guarda a sessão num cookie
+`httpOnly` cifrado; no navegador fica só o JWT de 15 minutos:
+
+```ts
+// Navegador
+const session = createSsoSession({
+  adaflowUrl: 'https://adaflow.adalink.ai',
+  authUrl: '/api/adaflow-auth', // backend do próprio app
+  backendSession: true,
+  onSessionLost: () => mostrarTelaDeLogin(),
+});
+
+// Servidor (Next.js: app/api/adaflow-auth/[...path]/route.ts)
+import { createSsoSessionProxy } from '@adaflow/sdk';
+
+const proxy = createSsoSessionProxy({
+  gatewayUrl: process.env.ADAFLOW_GATEWAY_URL!,
+  secret: process.env.ADAFLOW_SESSION_SECRET!, // 32+ caracteres, só no servidor
+  secure: process.env.NODE_ENV === 'production',
+});
+export const GET = (req: Request) => proxy.handleOrNotFound(req);
+export const POST = GET;
+```
+
+O proxy atende `POST …/v1/auth/partner/handoff/exchange`,
+`GET …/v1/auth/token` e `POST …/v1/auth/sign-out`, repassa a `Origin` do
+navegador na troca do código e apaga o cookie quando o gateway recusa a
+sessão. Sem `backendSession`, o comportamento é o da 0.8 (sessão no
+`sessionStorage`).
+
 As pontas do fluxo continuam disponíveis soltas (`buildHandoffUrl`,
 `consumeSsoToken`) — mas o tratamento manual de 401 é fácil de errar (loop
 infinito de redirect); prefira `createSsoSession`.
@@ -149,10 +183,11 @@ const models = await client.chat.models();
 
 Limitações da rota (detalhes em [OPENAI-COMPAT.md](../../docs/OPENAI-COMPAT.md#limitações-conhecidas)):
 
-- **Sem saída estruturada** — `response_format` é descartado pelo gateway sem
-  erro; não aponte `generateObject`/`streamObject` do AI SDK para o Adaflow.
-  Se precisar de JSON, peça no prompt e valide `content` com o seu schema.
-- **Sem PDF/imagem** — `content` é só texto (array de partes → `400`).
+- **Saída estruturada** — `response_format` (`json_schema`) é aplicado e
+  validado; fora do formato, `structured_output_invalid`.
+- **Imagem** — só `data:` URL na última mensagem `user`; URL `https` e PDF → `400`.
+- **Sem `tools` do cliente** — `400 unsupported_parameter`; para tools do app,
+  use o Router (`/v1/router/openai`), ver a seção 3.4 do guia.
 - **`finish_reason: 'length'`** = resposta truncada por `maxTokens`.
 - **`usage`** vem real ou omitido, nunca zerado.
 

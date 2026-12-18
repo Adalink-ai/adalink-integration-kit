@@ -21,7 +21,8 @@ prevalece sobre esta skill.
 
 ## Passos de implementação
 
-Use `createSsoSession` do `@adaflow/sdk` (>= 0.4) — ele encapsula storage do
+Use `createSsoSession` do `@adaflow/sdk` (>= 0.9, com `backendSession: true`
+e `createSsoSessionProxy` no backend do app) — ele encapsula storage do
 token, `Authorization`, renovação em 401 e as proteções anti-loop de redirect.
 NÃO reimplemente esse miolo à mão; o interceptor manual "401 → refaz handoff"
 já causou loop infinito de redirect em produção (ver armadilhas abaixo).
@@ -34,6 +35,8 @@ já causou loop infinito de redirect em produção (ver armadilhas abaixo).
    export const session = createSsoSession({
      adaflowUrl: 'https://<adaflow>',
      callbackUrl: '/auth/callback', // default
+     authUrl: '/api/adaflow-auth', // backend do próprio app (passo 1b)
+     backendSession: true, // sessão de 7 dias só no backend, como o guia exige
      onSessionLost: () => {
        // renovação automática esgotada — mostre a tela de "Entrar".
        // NÃO redirecione ao handoff daqui: recriaria o loop.
@@ -41,11 +44,28 @@ já causou loop infinito de redirect em produção (ver armadilhas abaixo).
    });
    ```
 
+1b. **Backend do app** (Next.js: `app/api/adaflow-auth/[...path]/route.ts`) —
+   guarda a sessão de 7 dias num cookie `httpOnly` cifrado. O segredo fica só
+   no servidor e nunca em `NEXT_PUBLIC_*`:
+
+   ```ts
+   import { createSsoSessionProxy } from '@adaflow/sdk';
+
+   const proxy = createSsoSessionProxy({
+     gatewayUrl: process.env.ADAFLOW_GATEWAY_URL!,
+     secret: process.env.ADAFLOW_SESSION_SECRET!, // 32+ caracteres
+     secure: process.env.NODE_ENV === 'production',
+   });
+   export const GET = (req: Request) => proxy.handleOrNotFound(req);
+   export const POST = GET;
+   ```
+
 2. **Botão de login** — `session.login()` redireciona ao handoff.
 
 3. **Página de callback** (`/auth/callback`) — `session.completeLogin()`
-   consome o `#sso_token`, salva no `sessionStorage` e limpa a URL do
-   histórico. NUNCA logar o token.
+   consome o `#sso_token`, guarda o JWT de 15 minutos no `sessionStorage`,
+   troca o `#sso_code` pelo backend do app e limpa a URL do histórico. NUNCA
+   logar o token.
 
 4. **Chamadas à API** — `session.fetch(url, init)` anexa o
    `Authorization: Bearer <jwt>` (produção:

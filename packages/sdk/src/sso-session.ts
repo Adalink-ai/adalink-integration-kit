@@ -33,6 +33,13 @@
  * é renovado em `GET /v1/auth/token` sem sair da página. O redirect ao
  * handoff (com as três defesas) só acontece quando essa renovação é recusada
  * — sessão de 7 dias vencida ou encerrada — ou quando não há `authUrl`/código.
+ *
+ * **Sessão no backend (0.9).** Com `backendSession: true`, o `authUrl` aponta
+ * para o backend do próprio app montado com `createSsoSessionProxy`: a troca,
+ * a renovação e a saída vão com o cookie do app (`credentials: 'include'`), e
+ * o token da sessão de 7 dias nunca chega ao navegador — fica num cookie
+ * `httpOnly` cifrado, como o guia da plataforma exige. No navegador sobra só o
+ * JWT de 15 minutos. É o modo recomendado para apps novos.
  */
 
 import { buildHandoffUrl, consumeSsoFragment } from './sso.js';
@@ -54,6 +61,12 @@ export interface SsoSessionOptions {
    * comportamento é o da 0.6 (refaz o handoff a cada expiração).
    */
   authUrl?: string;
+  /**
+   * Mantém a sessão de 7 dias no backend do app (ver `createSsoSessionProxy`):
+   * exige `authUrl` apontando para esse backend. Default: `false` (sessão no
+   * `sessionStorage`, comportamento da 0.8).
+   */
+  backendSession?: boolean;
   /**
    * Janela em que um SEGUNDO handoff automático é recusado (ms). Default:
    * 60 000. Renovação legítima por expiração acontece em escala de horas;
@@ -132,6 +145,8 @@ const DEFAULT_EXPIRY_LEEWAY_MS = 30_000;
 const EXCHANGE_PATH = '/v1/auth/partner/handoff/exchange';
 const TOKEN_PATH = '/v1/auth/token';
 const SIGN_OUT_PATH = '/v1/auth/sign-out';
+/** Marcador (não é credencial) de que o backend do app guarda uma sessão de 7 dias. */
+const BACKEND_SESSION_MARKER = 'backend';
 
 /**
  * Lê o `exp` do payload do JWT em milissegundos de epoch, ou `null` se o
@@ -171,6 +186,7 @@ export function createSsoSession(options: SsoSessionOptions): SsoSession {
   // some ao fechar a aba e não é enviado a lugar nenhum além de `authUrl`.
   const sessionKey = `${storageKey}:session`;
   const authBase = options.authUrl ? options.authUrl.replace(/\/$/, '') : null;
+  const backend = options.backendSession === true && authBase !== null;
   const cooldownMs = options.retryCooldownMs ?? DEFAULT_RETRY_COOLDOWN_MS;
   const leewayMs = options.expiryLeewayMs ?? DEFAULT_EXPIRY_LEEWAY_MS;
 
@@ -252,9 +268,14 @@ export function createSsoSession(options: SsoSessionOptions): SsoSession {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ code }),
-        credentials: 'omit',
+        credentials: backend ? 'include' : 'omit',
       });
       if (!res.ok) return;
+      // O backend guardou a sessão no cookie dele; aqui fica só o marcador.
+      if (backend) {
+        storageSet(sessionKey, BACKEND_SESSION_MARKER);
+        return;
+      }
       const body = (await res.json()) as { token?: unknown };
       if (typeof body.token === 'string' && body.token.length > 0) {
         storageSet(sessionKey, body.token);
@@ -272,10 +293,12 @@ export function createSsoSession(options: SsoSessionOptions): SsoSession {
 
     refreshInFlight = (async () => {
       try {
-        const res = await fetch(`${authBase}${TOKEN_PATH}`, {
-          headers: { authorization: `Bearer ${sessionToken}` },
-          credentials: 'omit',
-        });
+        const res = await fetch(
+          `${authBase}${TOKEN_PATH}`,
+          backend
+            ? { credentials: 'include' }
+            : { headers: { authorization: `Bearer ${sessionToken}` }, credentials: 'omit' },
+        );
         // Sessão de 7 dias vencida ou encerrada: descarta e deixa o handoff
         // (com as defesas de loop) assumir.
         if (res.status === 401 || res.status === 403) {
@@ -417,11 +440,13 @@ export function createSsoSession(options: SsoSessionOptions): SsoSession {
       clearJwt();
       if (sessionToken && authBase) {
         // Melhor esforço: a sessão de 7 dias também vence sozinha.
+        const headers: Record<string, string> = { 'content-type': 'application/json' };
+        if (!backend) headers.authorization = `Bearer ${sessionToken}`;
         fetch(`${authBase}${SIGN_OUT_PATH}`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${sessionToken}`, 'content-type': 'application/json' },
+          headers,
           body: '{}',
-          credentials: 'omit',
+          credentials: backend ? 'include' : 'omit',
         }).catch(() => undefined);
       }
     },

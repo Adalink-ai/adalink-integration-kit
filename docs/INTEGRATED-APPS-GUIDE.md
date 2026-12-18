@@ -332,12 +332,13 @@ funciona trocando apenas `baseURL` e API key. Documentação completa em
   `usage.recorded` (`metadata.source: 'openai-compat'`). Consumo em
   `GET /v1/usage`, saldo em `GET /v1/wallet`.
 
-> ⚠️ **Antes de migrar uma chamada de LLM para esta rota**, confira se ela
-> usa algo que ainda não é suportado. Estes campos são **descartados sem
-> erro** (a resposta volta `200`, mas errada): `response_format` — logo,
-> `generateObject`/`streamObject` do AI SDK — e `tools` do cliente. Conteúdo
-> multimodal (PDF, imagem) é recusado com `400`. Detalhes e alternativas na
-> seção 3.4 e em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md#limitações-conhecidas).
+> ⚠️ **Antes de migrar uma chamada de LLM para esta rota**, confira o contrato:
+> `response_format` (`text`, `json_object` e `json_schema`) é aplicado, e
+> imagem entra como `image_url` com `data:` URL na última mensagem `user`.
+> `tools`, `tool_choice` e qualquer campo fora do contrato respondem
+> `400 unsupported_parameter` com o nome do campo (antes eram descartados em
+> silêncio). Para `tools` definidas pelo app, imagem por URL `https` ou PDF,
+> veja a seção 3.4. Detalhes em [OPENAI-COMPAT.md](./OPENAI-COMPAT.md).
 
 Exemplo mínimo (passthrough genérico, SDK OpenAI):
 
@@ -517,14 +518,26 @@ Regras:
 ### 3.4 Automações: saída estruturada e documentos
 
 Pipelines automáticas (cron, upload, botão) costumam precisar de **JSON
-validado por schema** e, às vezes, de **PDF como entrada**. Nenhum dos dois é
-suportado nesta rota ainda:
+validado por schema**, de **imagem ou PDF como entrada** e, às vezes, de
+**tools definidas pelo próprio app**:
 
-| Precisa de | Situação hoje | O que fazer por enquanto |
+| Precisa de | Situação hoje no `/v1/openai` | O que fazer |
 |---|---|---|
-| JSON por schema (`response_format`, `generateObject`) | Campo **descartado sem erro** — o modelo responde texto livre | Peça o JSON no prompt e **valide o `content`** com o schema no app (ex.: `zod.safeParse`), tratando falha de parse como erro com retry. Não confie em `generateObject` apontado para o Adaflow. |
-| PDF/imagem na mensagem | `content` multimodal → `400 invalid_request_error` | Extraia o texto no app e envie como string. Se o volume ou o custo não comportar, mantenha essa chamada no provider atual até o suporte sair. |
-| `tools` definidas pelo app | Descartadas sem erro | Exponha as tools como servidor MCP e use um especialista (seção 3.2). |
+| JSON por schema (`response_format`, `generateObject`) | Suportado: `json_schema` é aplicado e validado; fora do formato, o turno falha com `structured_output_invalid` | Use `response_format` normalmente. Com stream, o JSON chega num chunk só no fim do turno. |
+| Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user` | Envie em base64. URL `https` ainda não é aceita aqui. Modelo sem visão é trocado por um com visão. |
+| PDF na mensagem, ou imagem por URL `https` | Não suportado (`400`) | Use o Router (abaixo) ou extraia o texto no app. |
+| `tools` definidas pelo app | `400 unsupported_parameter` | Use o Router (abaixo), ou exponha as tools como servidor MCP e use um especialista (seção 3.2). |
+
+**Router da Adalink (`POST /v1/router/openai/chat/completions`).** Mesmo
+contrato OpenAI, com `tools`, `tool_choice` e `parallel_tool_calls` (as tool
+calls voltam ao app, com `finish_reason: 'tool_calls'`, também em stream),
+`response_format`, imagem por `data:` ou `https` e PDF. Passa pelos gates de
+saldo, limites, DLP e model-policy da plataforma e registra o consumo
+(`usage.recorded`). Credencial: a **chave de aplicação do Router** (escopo
+`router:invoke`, cadastrada na Central de aplicativos); para cobrar da pessoa
+logada, envie o JWT dela em `x-adalink-user-token`. JWT de sessão sozinho
+recebe `403`. Não tem RAG nem especialista: para isso, use o `/v1/openai` com
+`assistant:<uuid>`.
 
 Ao migrar uma pipeline, **teste com um caso em que o formato importa** (um
 schema com enum ou campo obrigatório) — um teste feliz em que o modelo "por

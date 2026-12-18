@@ -13,24 +13,23 @@ OpenAI-compatible. Fonte de verdade: o
 [contrato OpenAI-compat](https://github.com/Adalink-ai/adalink-integration-kit/blob/main/docs/OPENAI-COMPAT.md)
 (request, erros, limitações do M1).
 
-## Antes de tudo: o que NÃO funciona nesta rota
+## Antes de tudo: o contrato desta rota
 
-Verifique a chamada que vai migrar. Se ela depender de algo abaixo, **não
-aponte para o Adaflow ainda** — o gateway responde `200` e o resultado sai
-errado sem nenhum erro:
+Verifique a chamada que vai migrar:
 
-- **Saída estruturada** — `response_format` é descartado. `generateObject` /
-  `streamObject` (AI SDK) e `beta.chat.completions.parse` (SDK OpenAI) NÃO
-  funcionam. Procure no código por `generateObject`, `streamObject`,
-  `response_format`, `json_schema`, `Output.object` antes de trocar o provider.
-- **`tools` do cliente** — descartadas. Tools só via especialista + MCP
-  (skill `adaflow-assistants`).
-- **PDF/imagem na mensagem** — `content` que não é string responde `400`.
-  Extraia o texto no app antes.
-
-Se a pipeline precisa de JSON e não dá para esperar o suporte: peça o JSON
-no prompt e valide o `content` com o schema (`zod.safeParse`), tratando
-falha de parse como erro com retry (seção 3.4 do guia).
+- **Saída estruturada** — `response_format` (`text`, `json_object`,
+  `json_schema`) é aplicado e validado; `generateObject`/`streamObject` (AI SDK)
+  e `beta.chat.completions.parse` (SDK OpenAI) funcionam. Fora do formato, o
+  turno falha com `structured_output_invalid`.
+- **Imagem** — `image_url` com `data:` URL em base64, só na última mensagem
+  `user` (até 5 imagens, 5 MB cada, 12 MB no total). URL `https` e PDF ainda
+  respondem `400`.
+- **`tools` do cliente** — `400 unsupported_parameter`. Para tools do app, use
+  o Router (`/v1/router/openai`, chave de aplicação com `router:invoke` e o JWT
+  da pessoa em `x-adalink-user-token`) ou um especialista com MCP (skill
+  `adaflow-assistants`). Ver a seção 3.4 do guia.
+- Campo fora do contrato responde `400 unsupported_parameter` com o nome do
+  campo; nada é descartado em silêncio.
 
 ## Quando usar este modo (vs assistants)
 
@@ -80,8 +79,8 @@ precisa de conectores/tools MCP/memória, use a skill `adaflow-assistants` (o ag
   `Authorization` juntos — o `x-ada-token` prevalece e o Bearer é ignorado.
 - Pedir modelo concreto exige a permissão `chat.models.select` no usuário da
   credencial (no app token, o usuário criador) — sem ela, `403 model_blocked`.
-- Subset M1: sem `tools`, `response_format`, `n > 1` nem multimodal (ver
-  seção acima). Campos desconhecidos são descartados sem erro.
+- Subset M1: sem `tools` e sem `n > 1`; imagem só como `data:` URL (ver seção
+  acima). Campo desconhecido responde `400 unsupported_parameter`.
 - `usage` vem real ou omitido (nunca zerado); no stream, peça com
   `stream_options: { include_usage: true }`. Fonte de verdade do consumo:
   `GET /v1/usage`.

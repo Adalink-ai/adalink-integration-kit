@@ -1,7 +1,7 @@
 > **Fonte:** espelho de `adalink-platform/docs/OPENAI-COMPAT.md` (branch `homolog`). Mudanças de contrato nascem lá.
 >
-> **Mudanças a caminho.** Este espelho já traz o contrato do PR PR_LINK_AQUI, que ainda **não está em homolog nem em
-> produção**. Cada trecho que depende dele está marcado com "**Disponível após o deploy de homolog do PR PR_LINK_AQUI**" e diz o
+> **Mudanças a caminho.** Este espelho já traz o contrato do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800), que ainda **não está em homolog nem em
+> produção**. Cada trecho que depende dele está marcado com "**Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**" e diz o
 > que vale até lá. São eles: especialistas em `GET /models` e `assistant:<slug>`, ferramentas do app (`tools`,
 > `tool_choice`, `parallel_tool_calls`), `response_format` no stream AG-UI junto com a aprovação, PDF na mensagem e
 > imagem por URL `https://`.
@@ -68,10 +68,10 @@ uma — trate os dois:
 |---|---|
 | `<gatewayId>` do catálogo curado (ex.: `anthropic/claude-sonnet-4.6`) | **Passthrough sem especialista**: sem prompt de especialista, sem RAG/skills. Governança, saldo e billing valem normalmente. |
 | `assistant:<uuid>` | Conversa com o **especialista** da organização (skills, conectores e gate de aprovação valem); o modelo pinado do especialista é autoritativo. A base de conhecimento entra quando o especialista tem **Base de conhecimento** ligada (`ragEnabled`), como no chat da plataforma. Visibilidade validada (especialista de outra org → `model_not_found`). |
-| `assistant:<slug>` (**disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, só UUID) | Mesmo comportamento do `assistant:<uuid>`, achando o especialista por texto: o **slug** de um especialista de plataforma (ex.: `assistant:orion`) ou o **`externalId`** com que o app criou o especialista da pessoa em `PUT /v1/specialists/external/:externalId` (ex.: `assistant:elos:elo-42`). Especialista da organização criado pela tela não tem slug: use o UUID. O `externalId` é único por organização **e por dono**, então só acha o especialista da própria pessoa da credencial; de outra pessoa ou de outra organização → `model_not_found`. O `model` da resposta ecoa o valor pedido. |
+| `assistant:<slug>` (**disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**; até lá, só UUID) | Mesmo comportamento do `assistant:<uuid>`, achando o especialista por texto: o **slug** de um especialista de plataforma (ex.: `assistant:orion`) ou o **`externalId`** com que o app criou o especialista da pessoa em `PUT /v1/specialists/external/:externalId` (ex.: `assistant:elos:elo-42`). Especialista da organização criado pela tela não tem slug: use o UUID. O `externalId` é único por organização **e por dono**, então só acha o especialista da própria pessoa da credencial; de outra pessoa ou de outra organização → `model_not_found`. O `model` da resposta ecoa o valor pedido. |
 | Desconhecido | `404` com `code: model_not_found`. |
 
-> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: a lista de especialistas abaixo. Até lá, `GET /models` traz só o catálogo e o
+> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: a lista de especialistas abaixo. Até lá, `GET /models` traz só o catálogo e o
 > UUID do especialista vem de `GET /v1/specialists`.
 
 `GET /v1/openai/models` lista o catálogo curado no shape OpenAI
@@ -132,7 +132,7 @@ auditoria). Com `chat_id`, o backend guarda e reidrata o histórico:
 }
 ```
 
-> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**: role `tool`, parte `file` (PDF) e `tools`/`tool_choice`/`parallel_tool_calls`.
+> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: role `tool`, parte `file` (PDF) e `tools`/`tool_choice`/`parallel_tool_calls`.
 > Até lá, esses campos respondem 400 (`tools` e `tool_choice` com `unsupported_parameter`).
 
 Campos aceitos: `model`, `messages` (roles `system`/`user`/`assistant`/`tool`,
@@ -217,7 +217,7 @@ Como funciona:
 - `json_schema.strict` é aceito e não muda nada: a validação é sempre feita.
 - Schema inválido (tipo desconhecido, `$ref` quebrado, nome fora de
   `^[a-zA-Z0-9_-]{1,64}$`) devolve 400 antes de abrir o turno.
-- **No `event_format: "ag-ui"`** (**disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, AG-UI com
+- **No `event_format: "ag-ui"`** (**disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**; até lá, AG-UI com
   `response_format` responde 400) os eventos de ferramenta e de aprovação
   seguem ao vivo, e o texto é retido: no fim do turno sai uma única mensagem
   (`TEXT_MESSAGE_START`/`_CONTENT`/`_END` com o JSON inteiro) seguida de
@@ -231,7 +231,7 @@ Como funciona:
 
 ### Ferramentas do app (`tools`, function calling)
 
-> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Até lá, `tools` e `tool_choice` respondem
+> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**. Até lá, `tools` e `tool_choice` respondem
 > 400 `unsupported_parameter`: as ferramentas do app vão como servidor MCP de um especialista.
 
 O app define as próprias ferramentas, no contrato clássico da OpenAI: o modelo
@@ -394,14 +394,14 @@ Regras, todas com `400 invalid_request_error` e a mensagem da regra violada:
   manter imagens no histórico, use `chat_id`);
 - `data:` URL em base64 **ou URL `https://` pública**, que a plataforma baixa
   antes de abrir o turno (ver abaixo); `http://` é recusada. A URL `https://` é
-  **disponível após o deploy de homolog do PR PR_LINK_AQUI**; até lá, só `data:` URL;
+  **disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**; até lá, só `data:` URL;
 - PNG, JPEG, WEBP ou GIF, até 5 imagens por mensagem, 5 MB por imagem e
   **12 MB somando todas** (base64 infla o corpo em ~1/3 e o serviço aceita no
   máximo 25 MB de corpo; acima disso o request morre no body parser, com um
   `413` genérico que **não** passa pelo envelope `invalid_request_error`);
 - até 20 partes por mensagem.
 
-**Imagem por URL `https://`** (**disponível após o deploy de homolog do PR PR_LINK_AQUI**). O download é feito no servidor, com proteção
+**Imagem por URL `https://`** (**disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**). O download é feito no servidor, com proteção
 contra SSRF: o nome é resolvido no DNS e endereço de loopback, rede privada,
 link-local e metadata de nuvem é recusado; cada redirect (no máximo 3) é
 validado de novo e precisa continuar em `https://`; o prazo total é de 10 s; o
@@ -424,7 +424,7 @@ visão quando enviar imagem.
 
 ### PDF na mensagem
 
-> **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Até lá, a parte `file` responde 400: extraia o texto no app
+> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**. Até lá, a parte `file` responde 400: extraia o texto no app
 > ou use o repositório de conhecimento do especialista (RAG).
 
 `content` também aceita a parte `file` do contrato OpenAI, com o PDF em base64:
@@ -481,7 +481,7 @@ base64 em texto. Resultados só com texto chegam ao modelo como antes.
   `data: [DONE]`. Erros de negócio no meio do stream (ex.: saldo) chegam como
   chunk de erro antes do `[DONE]`.
 - **`stream: false`** — objeto `chat.completion` com
-  `choices[0].message.content`. Com ferramentas do app (**disponível após o deploy de homolog do PR PR_LINK_AQUI**), `message.tool_calls` e
+  `choices[0].message.content`. Com ferramentas do app (**disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**), `message.tool_calls` e
   `finish_reason: "tool_calls"` quando o modelo chamou alguma (ver "Ferramentas
   do app").
 
@@ -579,7 +579,7 @@ avaliado e deixado de fora: os SDKs oficiais validam `finish_reason` contra uma
 lista fechada (`stop`, `length`, `tool_calls`, `content_filter`,
 `function_call`) e um valor novo quebraria a desserialização do cliente.
 Quem precisa de aprovação **e** de JSON usa o AG-UI com `response_format`
-(ver "Saída estruturada"; **disponível após o deploy de homolog do PR PR_LINK_AQUI**: até lá, são duas chamadas,
+(ver "Saída estruturada"; **disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: até lá, são duas chamadas,
 a extração com `response_format` e a conversa com aprovação).
 
 ```bash
@@ -662,7 +662,7 @@ curl -X POST https://<gateway>/v1/openai/turns/0197.../cancel -H "Authorization:
 | Projeto sem permissão de acesso | 403 | `PROJECT_FORBIDDEN` |
 | Resposta interrompida por inatividade (`stream: false`) | 500 | `STREAM_IDLE_TIMEOUT` |
 | Campo fora do contrato (nome em `error.param`) | 400 | `unsupported_parameter` |
-| Ferramentas do app numa combinação não suportada (`assistant:<uuid>`, `chat_id`, AG-UI, turno retomável; disponível após o deploy de homolog do PR PR_LINK_AQUI) | 400 | `unsupported_parameter` |
+| Ferramentas do app numa combinação não suportada (`assistant:<uuid>`, `chat_id`, AG-UI, turno retomável; disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)) | 400 | `unsupported_parameter` |
 | Resposta fora do `response_format` pedido | 500 | `structured_output_invalid` |
 
 Quando a resposta é interrompida depois de alguma ferramenta já ter executado
@@ -748,7 +748,7 @@ direto ao provider.
 
 ## Limitações do M1
 
-A lista numerada vale depois do deploy de homolog do PR PR_LINK_AQUI. Até lá, além do `usage` zerado no
+A lista numerada vale depois do deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800). Até lá, além do `usage` zerado no
 não-stream, valem as limitações anteriores:
 
 - `assistant:<slug>` não é suportado, só UUID, e `GET /models` não lista os especialistas;

@@ -9,8 +9,8 @@ Fonte única dos padrões que todo app da Adalink segue para ser mantido pela eq
   - **O** = obrigatório em todo app. Fora dele, é não conformidade.
   - **R** = recomendado. Fora dele, é melhoria.
   - **D** = depende de decisão ainda aberta. Hoje não há nenhum item D; as decisões de 18/12/2026 estão no fim.
-- **Recurso em homologação**: item ou trecho marcado "(após o deploy do PR PR_LINK_AQUI)" depende de um recurso da plataforma
-  que ainda não está em produção. O PR PR_LINK_AQUI fica disponível primeiro no deploy de homolog. Enquanto a marca
+- **Recurso em homologação**: item ou trecho marcado "(após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))" depende de um recurso da plataforma
+  que ainda não está em produção. O PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800) fica disponível primeiro no deploy de homolog. Enquanto a marca
   estiver no catálogo, a auditoria avalia o item normalmente, mas a falta dele vira requisito **P3** com a nota
   "recurso da plataforma em homologação", e o "Como corrigir" diz que só vale depois do deploy. Quando o recurso
   chegar a produção, a marca sai deste catálogo e passa a valer o nível do item.
@@ -68,7 +68,7 @@ plataforma, que é o mais novo.
   - O `sso_code` (uso único, 3 min, amarrado à origem) é trocado no servidor em
     `POST /v1/auth/partner/handoff/exchange`, sem cookie, e devolve a sessão `sso-app` de 7 dias.
   - A troca sai do backend do app por causa do INT-04 (sessão só no backend), não só por CORS. Hoje o CORS do
-    gateway libera `*.adalink.ai`, e app em `*.adalink.app` não alcança essas rotas pelo navegador. (após o deploy do PR PR_LINK_AQUI):
+    gateway libera `*.adalink.ai`, e app em `*.adalink.app` não alcança essas rotas pelo navegador. (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)):
     o gateway passa a liberar `https://<app>.adalink.app`, sem credenciais, só em
     `POST /v1/auth/partner/handoff/exchange`, `GET /v1/auth/token` e `POST /v1/auth/sign-out`. Isso não autoriza
     trocar o código nem guardar a sessão de 7 dias no navegador.
@@ -197,7 +197,7 @@ plataforma, que é o mais novo.
   - Só o endereço público do Adaflow pode ir ao front, como `NEXT_PUBLIC_ADAFLOW_URL`.
 - **Verificar:** o `.env.example` do app e as leituras de ambiente.
 
-### INT-14 · Token emitido para este app (`azp`) · O (após o deploy do PR PR_LINK_AQUI)
+### INT-14 · Token emitido para este app (`azp`) · O (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))
 - **Regra:**
   - Com a claim ligada no ambiente (`JWT_AUTHORIZED_PARTY_ENABLED` no user-service, desligada por padrão), o JWT
     renovado pela sessão `sso-app` traz `azp` com a origem do `redirect-url` validado no handoff
@@ -214,7 +214,7 @@ plataforma, que é o mais novo.
   emitido (claim `azp`)".
 - **Referência:** `adalink-platform/apps/user-service/src/lib/jwt-authorized-party.ts`
 
-### INT-15 · Saída e troca de papel pelo webhook da organização · O (após o deploy do PR PR_LINK_AQUI)
+### INT-15 · Saída e troca de papel pelo webhook da organização · O (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))
 - **Regra:**
   - O app recebe o webhook de saída da organização (`POST /v1/organizations/current/webhooks`, cadastrado por quem
     tem `organizations.settings.update`) com os eventos `organization.member.removed` e
@@ -251,7 +251,7 @@ plataforma, que é o mais novo.
 - **Regra:** a IA do app passa pelo Adaflow, que aplica créditos, model-policy, DLP e governança da organização.
   - **`/v1/openai`** (`ADAFLOW_GATEWAY_URL`): chat com `model: <id do modelo>` ou com especialista
     (`model: assistant:<uuid>`), saída estruturada (`response_format` com `json_schema`) e imagem como `data:` URL.
-    (após o deploy do PR PR_LINK_AQUI): também `assistant:<slug>` (slug de plataforma ou `externalId` do especialista
+    (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): também `assistant:<slug>` (slug de plataforma ou `externalId` do especialista
     provisionado pelo app), especialistas listados em `GET /v1/openai/models`, imagem por URL `https://`, PDF como
     parte `file` e `tools` do app com modelo do catálogo (IA-07).
   - **Ferramentas do app: especialista com MCP (caminho preferido).** É o mesmo caminho do chat e dos agentes do
@@ -266,7 +266,7 @@ plataforma, que é o mais novo.
     - Usa o cofre (`/v1/mcp-secrets/resolve`) para credenciais.
     - Liga a aprovação humana (`approval-policy`) nas ferramentas que escrevem. A aprovação aparece no stream AG-UI
       e é respondida em `POST /v1/pending-actions/:id/approve` ou `/deny`.
-    - (após o deploy do PR PR_LINK_AQUI): aceita argumento mascarado pelo DLP da organização (`[REDACTED:TIPO]`) e devolve
+    - (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): aceita argumento mascarado pelo DLP da organização (`[REDACTED:TIPO]`) e devolve
       erro de argumento legível, sem quebrar; não depende de receber dado sensível em claro. Bloqueio de DLP volta
       ao modelo como `MCP_DLP_BLOCKED`.
   - **Limites a respeitar no desenho:**
@@ -274,10 +274,10 @@ plataforma, que é o mais novo.
     - A ferramenta tem até 60 s.
     - Permissão negada volta como resultado `isError` com o motivo, e o modelo explica à pessoa.
     - Aprovação humana só existe no stream AG-UI. Hoje ele recusa `response_format`: extração estruturada e
-      conversa com ação são chamadas separadas. (após o deploy do PR PR_LINK_AQUI): o AG-UI aceita `response_format` junto
+      conversa com ação são chamadas separadas. (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): o AG-UI aceita `response_format` junto
       com a aprovação, numa chamada só.
     - Hoje PDF não entra na mensagem: extraia o texto no app ou suba no repositório de conhecimento do especialista
-      (RAG). (após o deploy do PR PR_LINK_AQUI): parte `file` com o PDF em base64 (IA-07).
+      (RAG). (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): parte `file` com o PDF em base64 (IA-07).
     - `tools` do app não se misturam com especialista: com `assistant:` respondem
       `400 unsupported_parameter`. Para ferramenta usada pelo especialista, o caminho continua sendo o MCP.
   - **Tarefas agendadas** usam a API de agentes autônomos com o especialista, ou o `/v1/openai` com o token do app
@@ -329,7 +329,7 @@ plataforma, que é o mais novo.
 - **Regra:** testes com modelo roteirizado determinístico e avaliação com dataset sintético.
 - **Referência:** `obracheck/AGENTS.md` (seção 4)
 
-### IA-07 · Recursos nativos do `/v1/openai` no lugar de contornos · R (após o deploy do PR PR_LINK_AQUI)
+### IA-07 · Recursos nativos do `/v1/openai` no lugar de contornos · R (após o deploy do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))
 - **Regra:** o app usa o que o `/v1/openai` já faz, com a governança da organização, em vez de reimplementar:
   - **Ferramenta que só existe no app**, numa chamada com modelo do catálogo: `tools`/`tool_choice` (function
     calling). O app executa a ferramenta e devolve o resultado numa mensagem `role: "tool"`, com o histórico

@@ -77,7 +77,7 @@ já causou loop infinito de redirect em produção (ver armadilhas abaixo).
 5. **UI reativa** (React) —
    `useSyncExternalStore(session.subscribe, session.getJwt, () => null)`.
 
-6. **Conferir para qual app o token foi emitido (`azp`).** **Disponível após o deploy de homolog do PR PR_LINK_AQUI**, e só depois que o ambiente ligar
+6. **Conferir para qual app o token foi emitido (`azp`).** **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, e só depois que o ambiente ligar
    `JWT_AUTHORIZED_PARTY_ENABLED` no user-service (desligada por padrão).
    O JWT renovado pela sessão `sso-app` passa a trazer a claim `azp` com a
    origem do `redirect-url` validado no handoff. No servidor, depois do
@@ -87,7 +87,7 @@ já causou loop infinito de redirect em produção (ver armadilhas abaixo).
    trazem); só exija depois que a claim estiver ligada há mais de 7 dias. Não
    mude a checagem de `aud`: ela continua igual ao `iss` em todos os tokens.
 
-7. **Saída e troca de papel (webhook da organização).** **Disponível após o deploy de homolog do PR PR_LINK_AQUI**. Um ADMIN (`organizations.settings.update`)
+7. **Saída e troca de papel (webhook da organização).** **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**. Um ADMIN (`organizations.settings.update`)
    cadastra `POST /v1/organizations/current/webhooks` com a URL https pública
    do app e os eventos `organization.member.removed` e
    `organization.member.role.changed`; o segredo `whsec_...` volta só nessa
@@ -123,7 +123,7 @@ derruba a sessão do usuário e alimenta o loop.
 - `/sso/finish` + `POST /v1/auth/sso/handoff/exchange` são internos do
   white-label — NÃO usar em app parceiro.
 - A troca do `sso_code` e a renovação saem do backend do app
-  (`createSsoSessionProxy`). Depois do deploy de homolog do PR PR_LINK_AQUI
+  (`createSsoSessionProxy`). Depois do deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)
   (ainda não disponível), o gateway libera CORS de `https://<app>.adalink.app` direto do navegador, sem
   credenciais, só em `POST /v1/auth/partner/handoff/exchange`,
   `GET /v1/auth/token` e `POST /v1/auth/sign-out`; isso não muda a regra de
@@ -139,8 +139,8 @@ derruba a sessão do usuário e alimenta o loop.
    callback (fragment limpo) e que o token não aparece em logs.
 4. Expiração: forçar 401 (token inválido) e conferir que o app refaz o
    handoff sem loop infinito.
-5. Depois do deploy de homolog do PR PR_LINK_AQUI, com a claim ligada: um JWT
+5. Depois do deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800), com a claim ligada: um JWT
    com `azp` de outra origem é recusado, e um sem `azp` ainda passa.
-6. Webhook (depois do deploy de homolog do PR PR_LINK_AQUI): corpo com assinatura errada é recusado; o mesmo `id` entregue duas
+6. Webhook (depois do deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): corpo com assinatura errada é recusado; o mesmo `id` entregue duas
    vezes tem efeito uma vez só; remover a pessoa da organização derruba a
    sessão dela no app.

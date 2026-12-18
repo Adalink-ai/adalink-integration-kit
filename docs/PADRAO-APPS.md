@@ -55,7 +55,7 @@ O PRD traz:
 Nível **O** = obrigatório; **R** = recomendado. Detalhe de
 cada item em [`padroes.md`](../skills/adaflow-auditoria-padrao/padroes.md).
 
-\* Recurso da plataforma em homologação: disponível após o deploy de homolog do PR PR_LINK_AQUI, ainda não em
+\* Recurso da plataforma em homologação: disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800), ainda não em
 produção. Até chegar a produção, a auditoria cobra o item como P3, com a nota "recurso da plataforma em
 homologação"; depois, vale o nível da tabela.
 
@@ -246,7 +246,7 @@ Retrato do levantamento de 18/12/2026, para orientar quem for adequar cada um.
     sem SSRF, chave de cifra única, versões com `^` e dependência baixada de URL.
 - **integration-kit:** em 18/12/2026, o `@adaflow/sdk` 0.9 passou a guardar a sessão de 7 dias no backend do app
   (`backendSession` e `createSsoSessionProxy`), e o contrato do `/v1/openai` foi sincronizado com a plataforma.
-  Depois, o kit passou a documentar as evoluções do PR PR_LINK_AQUI (ferramentas do app, PDF, imagem por URL,
+  Depois, o kit passou a documentar as evoluções do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800) (ferramentas do app, PDF, imagem por URL,
   `assistant:<slug>`, DLP nas ferramentas MCP, `azp`, webhook de membro e CORS de `*.adalink.app`), que entraram no
   padrão como INT-14, INT-15 e IA-07.
 

@@ -27,6 +27,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Os outros pacotes importam os tipos do dist do SDK; sem este build o typecheck falha.
+      - run: pnpm --filter @adaflow/sdk build
+
       - run: pnpm -r typecheck
 
       - run: pnpm -r test

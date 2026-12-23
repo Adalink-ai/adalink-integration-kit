@@ -11,12 +11,24 @@ export const DEFAULT_TEMPLATE: TemplateName = 'nextjs';
 
 export const SDK_PACKAGE = '@adaflow/sdk';
 
-/** Usada se o registry estiver inacessível no momento do scaffold. */
-export const SDK_FALLBACK_VERSION = '^0.1.0';
+/** Primeira versão com o login no servidor, que o modelo usa. Também vale quando o registry não responde. */
+export const SDK_FALLBACK_VERSION = '0.10.0';
+
+const EXACT_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+
+function isAtLeast(version: string, minimum: string): boolean {
+  const partsOf = (value: string) => value.split('.').map(Number);
+  const floor = partsOf(minimum);
+  const difference = partsOf(version)
+    .map((part, index) => part - (floor[index] ?? 0))
+    .find((diff) => diff !== 0);
+  return (difference ?? 0) >= 0;
+}
 
 /**
- * Resolve a versão mais recente do @adaflow/sdk no registry npm, como range
- * `^x.y.z`. Cai no fallback em qualquer falha — scaffold funciona offline.
+ * Versão exata mais recente do @adaflow/sdk no registry npm: os gates do app
+ * recusam `^`. Falha de rede, versão ilegível ou anterior à mínima do modelo
+ * cai no fallback, então o scaffold funciona offline.
  */
 export async function resolveSdkVersion(fetchImpl: typeof fetch = fetch): Promise<string> {
   try {
@@ -25,7 +37,8 @@ export async function resolveSdkVersion(fetchImpl: typeof fetch = fetch): Promis
     );
     if (!res.ok) return SDK_FALLBACK_VERSION;
     const { version } = (await res.json()) as { version?: string };
-    return version ? `^${version}` : SDK_FALLBACK_VERSION;
+    if (!version || !EXACT_VERSION.test(version)) return SDK_FALLBACK_VERSION;
+    return isAtLeast(version, SDK_FALLBACK_VERSION) ? version : SDK_FALLBACK_VERSION;
   } catch {
     return SDK_FALLBACK_VERSION;
   }

@@ -1,0 +1,9 @@
+/* Identidade do app. Sobrescreva aqui as variáveis do tema neutro: nada de cor escrita direto em componente. */
+@layer astryx-theme {
+  :root,
+  [data-astryx-theme] {
+    --page-width: 48rem;
+    --page-gap: 1rem;
+    --touch-target: 44px;
+  }
+}

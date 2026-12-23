@@ -1,0 +1,19 @@
+# Banco local. O CI usa a mesma imagem.
+services:
+  db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-54320}:5432"
+    volumes:
+      - ./prisma/bootstrap.sql:/docker-entrypoint-initdb.d/bootstrap.sql:ro
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: durante o bootstrap o Postgres só atende pelo socket, e ainda não está pronto.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app_migrator", "-d", "app_dev"]
+      interval: 1s
+      retries: 180
+
+volumes:
+  db:

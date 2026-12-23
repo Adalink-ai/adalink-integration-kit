@@ -400,7 +400,7 @@ const page = await client.governance.listLogs({ sourceService: 'app:meu-app' });
 ```
 
 Nunca coloque PII/segredos em `metadata` (cap 4KB). No browser, aponte o
-`baseUrl` para um proxy do seu app (ver template NextJS) — sem CORS.
+`baseUrl` para um proxy do seu app, com allowlist só das rotas de auditoria: sem CORS.
 
 ### Lado servidor: verificar o SSO e registrar o acesso
 

@@ -1,39 +1,47 @@
-'use client';
+import { CenteredPage } from "@/components/centered-page";
+import { NoteForm } from "@/components/note-form";
+import { SignOutButton } from "@/components/sign-out-button";
+import { Button, EmptyState, Heading, Text, TopNav, TopNavHeading } from "@/components/ui";
+import { can } from "@/kernel/access";
+import { listNotes } from "@/modules/notes/application/list-notes";
+import { notesUnitOfWork } from "@/modules/notes/infrastructure/notes-unit-of-work";
+import { requirePageAccess } from "@/server/page-access";
+import { APP_NAME } from "./app-info";
 
-import { useEffect, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { session } from '@/lib/auth';
-
-export default function HomePage() {
-  const router = useRouter();
-  // Lê o JWT sem setState em effect (e sem mismatch de hidratação); a UI
-  // reage a login/logout no mesmo documento via session.subscribe.
-  const jwt = useSyncExternalStore(session.subscribe, session.getJwt, () => null);
-
-  useEffect(() => {
-    if (jwt) router.replace('/chat');
-  }, [jwt, router]);
-
-  if (jwt) return null;
+export default async function HomePage() {
+  const access = await requirePageAccess("/");
+  if (!access) {
+    return (
+      <CenteredPage title="O Adaflow não respondeu" text="Sua sessão continua ativa. Tente de novo em instantes.">
+        <Button as="a" href="/" label="Tentar de novo" variant="primary" />
+      </CenteredPage>
+    );
+  }
+  const notes = await listNotes(notesUnitOfWork, access.principal);
+  const canWrite = can(access.principal, "note.write");
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Adaflow Starter</CardTitle>
-          <CardDescription>
-            App integrado à plataforma Adaflow — entre com sua conta para
-            conversar com a IA.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button className="w-full" onClick={() => session.login()}>
-            Entrar com Adaflow
-          </Button>
-        </CardContent>
-      </Card>
-    </main>
+    <>
+      <TopNav label="Principal" heading={<TopNavHeading heading={APP_NAME} />} endContent={<SignOutButton />} />
+      <main id="conteudo" className="page">
+        <Heading level={1}>Notas</Heading>
+        {canWrite && <NoteForm />}
+        {notes.length === 0 ? (
+          <EmptyState
+            title="Nenhuma nota ainda"
+            description={canWrite ? "Escreva a primeira no campo acima." : "Quando alguém escrever, ela aparece aqui."}
+            headingLevel={2}
+          />
+        ) : (
+          <ul className="note-list">
+            {notes.map((note) => (
+              <li key={note.id}>
+                <Text>{note.text}</Text>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }

@@ -1,36 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { TrackingProvider } from "@/components/tracking-provider";
+import { headers } from "next/headers";
+import type { ReactNode } from "react";
+import { ThemeProvider } from "@/components/ui";
+import { APP_NAME } from "./app-info";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+export const metadata: Metadata = { title: APP_NAME };
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-export const metadata: Metadata = {
-  title: "Adaflow Starter",
-  description: "App integrado à plataforma Adaflow — SSO, chat com IA e SDK prontos",
-};
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  // Página pronta no build não recebe o nonce da CSP, e o navegador bloquearia os scripts dela.
+  await headers();
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <TrackingProvider />
-        {children}
+    <html lang="pt-BR" data-theme="light">
+      <body>
+        <a className="skip-link" href="#conteudo">
+          Ir para o conteúdo
+        </a>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

@@ -945,7 +945,7 @@ await client.governance.track({ action: 'app.contrato.aprovado', resource: 'Cont
 ```
 
 No browser, roteie pelo proxy do seu app (`/api/adaflow/[...path]` com
-allowlist — ver template NextJS): sem CORS e o gateway não é exposto.
+allowlist só das rotas de auditoria): sem CORS e o gateway não é exposto.
 
 ### Sessão e page-views
 

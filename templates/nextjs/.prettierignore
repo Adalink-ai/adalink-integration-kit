@@ -1,0 +1,6 @@
+.next/
+coverage/
+src/generated/
+next-env.d.ts
+pnpm-lock.yaml
+CHANGELOG.md

@@ -70,7 +70,10 @@ describe("sair", () => {
     fetchMock.mockRejectedValueOnce(new TypeError("rede")).mockResolvedValueOnce(new Response(null, { status: 204 }));
     render(<SignOutButton />, { wrapper: ThemeProvider });
     fireEvent.click(screen.getByRole("button", { name: "Sair" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Sair: tentar de novo" }));
+    const retry = await screen.findByRole("button", { name: "Sair: tentar de novo" });
+    // O rótulo muda um instante antes de o botão voltar a aceitar clique.
+    await waitFor(() => expect(retry.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(retry);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/entrar"));
   });
 });

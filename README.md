@@ -123,7 +123,7 @@ cd meu-app && git init && pnpm install
 
 - [x] `packages/sdk` — SDK TypeScript com client tipado (auth, agents, chat, repositories)
 - [x] `packages/create-adaflow-app` — CLI de scaffold a partir dos templates
-- [x] `templates/nextjs` — modelo Next.js no padrão Adalink (sessão no servidor, Prisma com RLS, fila de saída, gates e CI)
+- [x] `templates/nextjs`: modelo Next.js no padrão Adalink (sessão no servidor, Prisma com RLS, fila de saída, gates e CI)
 - [x] Publicar `@adaflow/sdk` e `create-adaflow-app` no registry npm (0.1.0, 2026-07-20)
 - [x] `packages/cli` — `@adaflow/cli` (binário `adaflow`) com `skills add|update|list`
 - [x] Plugin do Claude Code (`adaflow@adalink`) + `packages/mcp` (`@adaflow/mcp`)

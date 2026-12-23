@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # Beta: cada atualização do Astryx é uma PR própria, com prints.
+      astryx:
+        patterns: ["@astryxdesign/*", "@stylexjs/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

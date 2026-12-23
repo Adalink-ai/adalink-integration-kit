@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rápido, só no que está no índice. O resto fica para o pre-push.
+set -e
+node tools/gates/run.mjs --staged
+files=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$files" ] && exit 0
+echo "$files" | tr '\n' '\0' | xargs -0 pnpm exec prettier --check --ignore-unknown
+code=$(echo "$files" | grep -E '\.(ts|tsx|mjs)$' || true)
+[ -z "$code" ] || echo "$code" | tr '\n' '\0' | xargs -0 pnpm exec eslint --max-warnings 0 --no-warn-ignored

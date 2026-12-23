@@ -931,6 +931,7 @@ Regras do contrato:
 - `organizationId`/usuário NUNCA vão no body — vêm da credencial validada
   pelo gateway. `metadata` tem cap de 4KB e não pode conter PII/segredos.
 - `occurredAt` aceita até 7 dias no passado (backfill curto) e 5 min no futuro.
+  Para app integrado são 90 dias (seção 6.4, na homolog).
 - Rate limit: 300 req/min por organização (flag `limit.rateLimit.auditIngest`).
 
 ### Via SDK (recomendado)
@@ -964,7 +965,214 @@ não erro). O retorno de listagens traz `partial`/`failedSources` quando alguma
 fonte do fan-out falhou — sinalize na UI. No SDK: `client.governance.listLogs()`
 e afins.
 
-## 6. Referências
+## 6. Recursos novos da plataforma para apps
+
+> **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.**
+> Em produção, até lá, essas rotas não existem ou recusam os campos novos. O `@adaflow/sdk` ainda não
+> tem método próprio para elas: chame a rota pelo servidor do app, com a credencial indicada em cada uma.
+
+| Preciso de | Use | Credencial | Escopo |
+|---|---|---|---|
+| Manter as instruções do especialista no repositório do app | `PUT /v1/integrated-apps/specialists/:key` (6.1) | sessão `sso-app` | `specialists:own-app` |
+| Mandar à IA um PDF que já está na plataforma | `file_id` no chat (6.2) | sessão `sso-app` | `chat` e `knowledge` |
+| Conferir em que página está um trecho citado | `GET /v1/documents/:id/text` (6.2) | sessão `sso-app` | `knowledge` |
+| Avisar uma pessoa pelo sino e por e-mail, inclusive de madrugada | `POST /v1/app-notifications` (6.3) | app token | `notifications:send` |
+| Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | sessão `sso-app` ou app token | `audit.ingest` |
+| Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | sessão `sso-app` | `apps:current` |
+
+Quem já estava logado antes de um escopo existir recebe `403 SCOPE_REQUIRED`: a pessoa precisa entrar
+de novo.
+
+### 6.1 O app mantém o próprio especialista
+
+`PUT /v1/integrated-apps/specialists/:key` cria ou atualiza o especialista do
+app com as instruções versionadas no repositório dele. O dono é **o app**: o
+especialista é achado pela organização, pela origem do app no token (`azp`) e
+pela chave. Não há id na rota, então um app nunca alcança o de outro, e trocar
+o domínio do app troca a identidade (o especialista antigo fica, sem vínculo).
+
+```http
+PUT /v1/integrated-apps/specialists/proposal-writer
+Authorization: Bearer <JWT da sessão sso-app>
+
+{ "name": "Redator", "description": "Escreve propostas", "instructions": "..." }
+```
+
+- **Corpo**: `name` (até 100), `description`, `instructions` (até 60.000),
+  `model` e `ragEnabled` opcionais (omitidos não são alterados; na criação valem
+  `adalink/auto` e `false`) e `replace` (padrão `false`). Outros campos são
+  ignorados: ferramentas, conectores, MCP e visibilidade são da tela.
+- **Resposta**: `201` ao criar e `200` nos demais casos, com
+  `{ id, key, outcome, changedFields, visibility, status }`. `outcome` é
+  `created`, `updated` ou `unchanged` (nada gravado: pode chamar a cada
+  publicação).
+- **Nasce ativo e privado.** Quem criou publica pela tela, uma vez; as
+  atualizações do app não mexem na visibilidade.
+- **Permissão da pessoa**: criar exige `specialists.create`; atualizar segue a
+  regra da tela (instruções exigem `specialists.prompt.edit`, modelo concreto
+  exige `specialists.model.select`). Sincronize na sessão de um administrador e
+  trate o `403` como "nada a fazer" nas demais.
+
+| Erro | Quando |
+|------|--------|
+| `400` | chave fora de `^[a-z0-9][a-z0-9._-]{0,99}$`, corpo ou modelo inválido |
+| `403 INTEGRATED_APP_IDENTITY_REQUIRED` | token sem `azp`, ou que não é da sessão `sso-app` |
+| `403 INTEGRATED_APP_SPECIALIST_CREATE_FORBIDDEN` | a pessoa não tem `specialists.create` |
+| `403 SPECIALIST_MODEL_SELECTION_FORBIDDEN` | modelo concreto sem a permissão |
+| `403 SCOPE_REQUIRED` | sessão aberta antes deste escopo existir: a pessoa entra de novo |
+| `409 INTEGRATED_APP_SPECIALIST_EDITED` | uma pessoa editou na tela um campo que o app quer gravar; `conflictingFields` diz quais |
+| `409 INTEGRATED_APP_SPECIALIST_DELETED` | o especialista foi excluído na organização |
+
+Nos dois `409`, repita com `replace: true` **só depois de uma confirmação da
+pessoa**. A rota depende de `JWT_AUTHORIZED_PARTY_ENABLED` ligada no ambiente:
+sem ela nenhum token traz `azp` e toda chamada responde
+`INTEGRATED_APP_IDENTITY_REQUIRED`.
+
+### 6.2 Documento por id e texto por página
+
+Documento já enviado à plataforma vai ao chat por
+`{"type":"file","file":{"file_id":"<uuid>"}}`, sem reenviar os bytes, e
+`GET /v1/documents/:id/text` devolve o texto extraído por página, para o app conferir a citação que a
+IA fez. Os dois exigem o escopo `knowledge`: só com `chat`, o pedido com `file_id` recebe
+403 `insufficient_scope`. Limites, formatos e erros em
+[OPENAI-COMPAT.md](./OPENAI-COMPAT.md#documento-já-enviado-file_id).
+
+### 6.3 Avisar pessoas da organização (sino e e-mail)
+
+Para o aplicativo avisar alguém sem contratar provedor de e-mail, inclusive numa rotina noturna,
+sem ninguém logado. `POST /v1/app-notifications` no gateway.
+
+**Credencial**: chave de aplicação (`x-ada-token`) com o escopo `notifications:send`, que precisa
+estar escrito na chave: chave existente, curinga e sessão de pessoa não valem. A chave identifica o
+aplicativo e a organização. Quem cria a chave (`POST /v1/gateway/app-tokens`, com `app_id` e
+`scopes: ["notifications:send"]`) precisa da permissão `notifications.broadcast.org` e continuar
+ativo na organização: se sair, a chave para de enviar. Uma chave só com este escopo não alcança
+nenhuma outra rota. Guarde-a no servidor, nunca no navegador.
+
+```bash
+curl -X POST "$GATEWAY/v1/app-notifications" \
+  -H "x-ada-token: $ADALINK_NOTIFICATIONS_KEY" \
+  -H "Idempotency-Key: vencimentos-2026-12-22-doc-123" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "recipients": ["01926f5e-7c3a-7c3a-8c3a-0123456789cd"],
+    "subject": "Contrato vence em 7 dias",
+    "text": "O contrato de aluguel vence em 29/12.",
+    "link": "https://emdia.adalink.app/documentos/123",
+    "channels": ["in_app", "email"]
+  }'
+```
+
+| Campo | Regra |
+|---|---|
+| `recipients` | 1 a 25 ids de usuário (nunca e-mail), só membros ativos da organização da chave |
+| `subject` | até 150 caracteres, sem endereço de site |
+| `text` | até 5000 caracteres, texto simples, sem endereço de site |
+| `link` | opcional, `https` em `*.adalink.app`, sem porta nem credencial |
+| `channels` | opcional, `in_app` e `email`; padrão, os dois |
+| `Idempotency-Key` | obrigatório, 8 a 128 caracteres (`A-Z a-z 0-9 . _ : -`), vale 7 dias |
+
+A resposta é 200 quando ninguém falhou nem foi recusado e **207** quando alguém falhou, recebeu só em
+parte ou foi recusado. Leia sempre `recipients`:
+
+```json
+{
+  "id": "0193...",
+  "replayed": false,
+  "summary": { "sent": 0, "partial": 1, "skipped": 0, "rejected": 0, "failed": 0 },
+  "recipients": [{
+    "userId": "01926f5e-7c3a-7c3a-8c3a-0123456789cd",
+    "status": "partial", "reason": null, "retryable": true,
+    "channels": [
+      { "channel": "in_app", "status": "sent", "reason": null, "retryable": false },
+      { "channel": "email", "status": "failed", "reason": "email_provider_error", "retryable": true }
+    ]
+  }]
+}
+```
+
+- `sent` no e-mail quer dizer aceito pelo provedor, não lido nem entregue na caixa.
+- Com `retryable: true`, repita a MESMA chamada com a MESMA chave: só o que falhou é reenviado e a
+  cota não é gasta de novo.
+- `skipped` é escolha da pessoa (`preference_blocked`) ou regra da organização
+  (`organization_policy`), ou pessoa sem e-mail (`no_email`). Não insista.
+- `rejected` com `recipient_unavailable` vale para inexistente, inativo e de outra organização, sem
+  dizer qual.
+- Outros motivos de falha: `directory_unavailable`, `email_not_configured`, `email_rejected` (não
+  repetível), `internal_error` e `not_processed` (o tempo da chamada acabou antes dessa pessoa).
+
+Limites: 1000 pessoas por aplicativo, organização e dia (UTC) e, somando todos os aplicativos, o
+máximo diário da política de notificações da organização, ou 5000 sem ele. Pessoa recusada também
+conta.
+
+| Status | `code` | O que fazer |
+|---|---|---|
+| 400 | `IDEMPOTENCY_KEY_REQUIRED`, `APP_NOTIFICATION_EMPTY_CONTENT` ou validação | Corrigir a chamada |
+| 403 | `SCOPE_REQUIRED`, `KEY_OWNER_LOST_ACCESS` ou sem permissão | Gerar uma chave válida |
+| 409 | `IDEMPOTENCY_IN_PROGRESS` | Esperar alguns segundos e repetir |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | Usar uma chave nova para outro conteúdo |
+| 429 | `APP_NOTIFICATION_DAILY_LIMIT` (`limitedBy`, `limit`, `resetAt`) | Repetir depois de `resetAt` |
+| 503 | `APP_NOTIFICATIONS_UNAVAILABLE`, `AUTHZ_UNAVAILABLE` | Repetir com a mesma chave; nada foi enviado |
+
+### 6.4 Evento de auditoria atrasado ou de rotina
+
+Com credencial de app integrado (sessão
+`sso-app` ou app token com o app pinado), `POST /v1/audit/events` e `/batch`
+aceitam:
+
+- **Entrega tardia**: `occurredAt` de até **90 dias** atrás (as demais
+  credenciais continuam em 7 dias; o futuro é sempre no máximo 5 minutos). O
+  instante que você declarou é preservado, a plataforma grava quando recebeu
+  (`receivedAt`) e o evento com mais de 7 dias sai marcado `lateDelivery: true`.
+  Não há campo para pedir isso: é calculado. Além de 90 dias a resposta é `400`
+  (no `/batch`, o item vai para `rejected`).
+- **Evento de sistema**: `"actorType": "system"` para o que uma rotina fez sem
+  pessoa. A trilha mostra "Sistema do app `<slug>`", sem pessoa como autora, e
+  guarda em `deliveredByUserId` de quem era a credencial que entregou. Ato de
+  uma pessoa continua indo com a credencial **dela** e sem `actorType`. Outra
+  credencial que mande `system` recebe `403`.
+
+A idempotência não muda: reenviar o mesmo `eventId` devolve o evento original e
+nunca o altera, então gere o `eventId` ao colocar na fila, não ao enviar. A
+retenção da trilha da organização conta de `occurredAt`: evento mais velho que a
+retenção é aceito e removido na próxima limpeza.
+
+### 6.5 Este app está habilitado? Quem administra?
+
+`GET /v1/integrated-apps/current`,
+com a sessão `sso-app` da pessoa e sem parâmetro nenhum:
+
+```json
+{
+  "organizationId": "0198c9a1-7b6e-7c3a-9f2d-1a2b3c4d5e6f",
+  "origin": "https://obra.adalink.app",
+  "enabled": true,
+  "availability": "ORGANIZATION",
+  "canUse": true,
+  "canAdminister": false,
+  "isOrganizationAdmin": false,
+  "app": { "id": "0198c9a1-0000-7c3a-9f2d-1a2b3c4d5e6f", "slug": "obra", "name": "Gestão de Obra" }
+}
+```
+
+- O app é reconhecido pela **origem gravada na sessão** no handoff, comparada com
+  a URL do cadastro em Apps da organização (URL do app, URL publicada ou recurso
+  protegido). A origem precisa ser idêntica, inclusive subdomínio e porta.
+- `availability`: `ORGANIZATION` (aberto a todos, decisão de administrador ou do
+  Marketplace), `RESTRICTED` (times ou concessão `apps.use`) ou `NONE`. Um membro
+  pode compartilhar um cadastro com o próprio time: se o seu app só pode abrir
+  com aval de administrador, exija `ORGANIZATION` ou peça o acesso controlado.
+- `canAdminister` é da pessoa logada: administradora da organização ou com
+  `apps.update.any`, e só com o app habilitado. A rota **não** lista quem são os
+  administradores nem outros apps. Para a tela de "primeiro acesso" de um app
+  ainda não habilitado, use `isOrganizationAdmin`.
+- Erros: `403 SCOPE_REQUIRED` (sessão aberta antes do escopo existir, refaça o
+  login), `403 INTEGRATED_APP_SESSION_REQUIRED` (credencial que não é `sso-app`),
+  `409 INTEGRATED_APP_ORIGIN_UNKNOWN` (sessão sem origem, refaça o login) e `503`
+  (`INTEGRATED_APP_CHECK_UNAVAILABLE` ou `AUTHZ_UNAVAILABLE`, tente de novo; nunca
+  leia um 503 como "não habilitado").
+
+## 7. Referências
 
 | Recurso | Onde |
 |---|---|

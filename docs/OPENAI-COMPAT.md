@@ -446,8 +446,7 @@ Regras (400 `invalid_request_error` com a regra violada), as mesmas das
 imagens:
 
 - só na **última** mensagem e só com role `user`;
-- só `application/pdf` como `data:` URL em `file_data` (`file_id` não existe
-  aqui e devolve `unsupported_parameter`);
+- só `application/pdf`, como `data:` URL em `file_data` ou por `file_id` (abaixo);
 - até 5 PDFs por mensagem, **10 MB** por PDF, e imagens e PDFs **somam no mesmo
   teto de 12 MB** por requisição;
 - `filename` é opcional (sem ele, `documento-1.pdf`).
@@ -467,6 +466,104 @@ extração falhou segue **sem scan**, com o log `dlp.pdf.unscanned`: é a mesma
 política do DLP no resto do chat, que nunca derruba o turno.
 
 O PDF não é gravado na conversa: a mensagem do usuário guarda só o texto dela.
+
+#### Documento já enviado (`file_id`)
+
+> **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.**
+
+Para usar um documento que já está na plataforma, mande o id dele no lugar dos
+bytes:
+
+```json
+{ "type": "file", "file": { "file_id": "0190a000-0000-7000-8000-0000000000f1" } }
+```
+
+O id é o do documento em `/v1/documents`. Daí em diante vale tudo o que vale para
+o PDF em base64: posição, quantidade, limites, DLP e troca de modelo. `filename` é
+opcional; sem ele vai o nome do documento. O mesmo id repetido na mensagem conta
+uma vez, e os PDFs em base64 vão ao modelo antes dos enviados por id.
+
+O acesso é o da **pessoa do token**, pela mesma regra de `GET /v1/documents/:id`,
+e exige permissão de leitura de documentos. Chave do Router só com
+`router:invoke` recebe 403 `permission_denied`.
+
+Aplicativo que entra pelo login do Adaflow (credencial com escopos, como a sessão
+`sso-app`) precisa também do escopo `knowledge` e do módulo Base de Conhecimento
+ligado, o mesmo limite de `/v1/documents`. Só com `chat`, a resposta é 403:
+
+```json
+{
+  "error": {
+    "message": "Este aplicativo não pode usar documentos da Base de Conhecimento. Para enviar file_id, ele precisa do escopo knowledge e do recurso Base de Conhecimento habilitado na organização.",
+    "type": "invalid_request_error",
+    "code": "insufficient_scope",
+    "param": "messages"
+  }
+}
+```
+
+Sem `file_id` no pedido, `chat` continua bastando.
+
+| Status | `code` | Quando |
+|---|---|---|
+| 400 | `null` | `file_id` junto com `file_data`, nenhum dos dois, id que não é UUID, posição ou quantidade |
+| 400 | `file_type_not_supported` | o documento não é PDF |
+| 403 | `insufficient_scope` | aplicativo sem o escopo `knowledge`, ou com o módulo Base de Conhecimento desligado |
+| 403 | `permission_denied` | chave sem leitura ou pessoa sem permissão de ler documentos |
+| 404 | `file_not_found` | não existe, é de outra organização ou a pessoa não pode ver (resposta igual nos três casos) |
+| 409 | `file_not_ready` | ainda em processamento |
+| 413 | `file_too_large` | mais de 10 MB, ou a soma dos anexos passa de 12 MB |
+| 422 | `file_processing_failed` | o processamento falhou |
+| 503 | `file_service_unavailable` | falha transitória ao ler o documento |
+
+`insufficient_scope` e os erros `file_*` trazem `param: "messages"` e acontecem antes de abrir o turno,
+sem consumo. Os SDKs da OpenAI repetem 409 e 503 sozinhos algumas vezes.
+
+#### Texto por página, para conferir citação
+
+> **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.**
+
+`GET /v1/documents/:id/text?from=1&offset=0&limit=20` (escopo `knowledge` na
+sessão `sso-app`) devolve o texto extraído:
+
+```json
+{
+  "fileId": "0190a000-0000-7000-8000-0000000000f1",
+  "fileName": "contrato.pdf",
+  "contentType": "application/pdf",
+  "extractionMethod": "DIRECT",
+  "pageSource": "page",
+  "total": 42,
+  "pages": [
+    { "position": 1, "pageNumber": 1, "label": null, "text": "...", "offset": 0, "truncated": false }
+  ],
+  "next": { "from": 21, "offset": 0 }
+}
+```
+
+`pageSource` diz de onde vem a divisão, e **só `page` e `slide` têm número**:
+
+| `pageSource` | Formato | `pageNumber` | `label` |
+|---|---|---|---|
+| `page` | PDF | número da página no arquivo | `null` |
+| `slide` | PPTX | número do slide no arquivo, que pode diferir da ordem exibida se os slides foram reordenados | `null` |
+| `sheet` | XLSX, XLS | `null` | nome da aba (aba grande vem em partes) |
+| `none` | DOCX, TXT, CSV, HTML, imagem, áudio, vídeo, ou PDF cuja divisão não é confiável | `null` | `null` |
+
+- `limit` vai até 50 itens (padrão 20) e a resposta até 200.000 caracteres. Repita
+  a chamada com `from` e `offset` de `next` até ele vir `null`.
+- Item com `truncated: true` continua na próxima chamada: junte as partes antes de
+  procurar o trecho.
+- Página que a extração não leu **não aparece** e a lista começa na seguinte. Para
+  conferir a página N, peça `from=N&limit=1` e compare `pageNumber` com N.
+- Compare com os espaços e as quebras de linha normalizados. Em `extractionMethod`
+  `OCR` ou `MULTIMODAL` o texto foi reconhecido da imagem (no segundo, pode
+  descrever a página): não achar o trecho não prova que a citação é falsa.
+- `total: 0` é documento sem texto extraído.
+
+Erros, no formato padrão da API (`code` no corpo): 404 (inexistente ou sem
+acesso), 409 `DOCUMENT_TEXT_NOT_READY`, 422 `DOCUMENT_TEXT_EXTRACTION_FAILED`,
+503 `DOCUMENT_TEXT_UNAVAILABLE`, 400 (parâmetro inválido) e 403 (sem permissão).
 
 ### Imagens devolvidas por ferramentas MCP
 
@@ -760,7 +857,7 @@ Com o PR:
 1. `usage` zerado no não-stream (billing ocorre; eco no JSON é placeholder).
 2. `assistant:<slug>` só acha especialista de plataforma (slug) ou o provisionado pelo app para a pessoa (`externalId`); o da organização criado pela tela vai por UUID.
 3. `GET /models` lista até 200 especialistas, sem paginação.
-4. Sem `n > 1` ou `logprobs` (400 `unsupported_parameter`). Imagem na entrada como `data:` URL ou `https://`; PDF só como `data:` URL.
+4. Sem `n > 1` ou `logprobs` (400 `unsupported_parameter`). Imagem na entrada como `data:` URL ou `https://`; PDF só como `data:` URL ou `file_id` (este só na homolog, por enquanto).
 5. A aprovação de ferramenta no meio do turno só existe no stream AG-UI.
 6. Ferramentas do app (`tools`) só com modelo do catálogo e sem `chat_id`, stream
    AG-UI ou turno retomável. Misturar as ferramentas do especialista

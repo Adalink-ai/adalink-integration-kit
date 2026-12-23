@@ -183,6 +183,24 @@ homologação"; depois, vale o nível da tabela.
 | UX-04 | Design system por tokens e paridade com o canvas de telas | R |
 | UX-05 | Erro sem stack, URL interna, SQL ou id interno (só o código para o suporte); cota esgotada é aviso | O |
 
+## O que o modelo já entrega
+
+O app criado com `pnpm create adaflow-app` ([`templates/nextjs`](../templates/nextjs)) nasce com a base pronta. A
+auditoria continua valendo: o que cresce depois é responsabilidade do app.
+
+| Área | Já vem no modelo | Fica com o app |
+|---|---|---|
+| INT | INT-01 a INT-08 e INT-11 a INT-15 | INT-09 e INT-10, conforme as rotas e credenciais que usar; `startSessionTracking` (INT-11) |
+| IA | Nada: o README mostra a chamada a um especialista | Todos os itens, se o app usar IA |
+| SEG | SEG-01, SEG-02 e SEG-04 a SEG-09 | SEG-03, ao abrir URL vinda de fora; SEG-10 |
+| ARQ | Todos, menos o cliente gerado do OpenAPI (ARQ-04) | Contratos publicados, se houver outro consumidor |
+| QUA | Todos, menos QUA-04 | Catraca (QUA-04) |
+| TST | TST-01 a TST-04 | e2e dos fluxos principais (TST-05) |
+| OPS | OPS-02, OPS-04, OPS-07; OPS-01 sem carga de exemplo; OPS-03 com log e saúde | Sentry e OpenTelemetry, feature flags, cópia de segurança e SLOs |
+| PRO | Todos | |
+| DOC | DOC-01 a DOC-03 | DOC-04 e DOC-05 |
+| UX | UX-01 a UX-03 e UX-05 nas telas do modelo | As telas do app e a identidade (UX-04) |
+
 ## Os 26 eixos de qualidade
 
 A nota de 0 a 5 por eixo vem da constituição do Escudo. Os eixos 1, 9, 17 e 19 têm peso 2.
@@ -220,7 +238,7 @@ A nota de 0 a 5 por eixo vem da constituição do Escudo. Os eixos 1, 9, 17 e 19
 |---|---|
 | Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP; motor direto no Vercel AI Gateway só como opcional por organização |
 | Nomes das variáveis | Prefixo `ADAFLOW_` (INT-13) |
-| `@adaflow/sdk` | Obrigatório, 0.9 ou mais novo |
+| `@adaflow/sdk` | Obrigatório, 0.10 ou mais novo |
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` |
 | Tamanho de arquivo | 300 linhas |
 | Auditoria, DLP, compliance e governança | Tudo vai ao Adaflow |

@@ -45,7 +45,7 @@ mudanças com `claude plugin validate .`.
 | [`.claude-plugin/`](./.claude-plugin) + [`commands/`](./commands) | Manifesto do plugin `adaflow`, marketplace `adalink` e comandos `/adaflow:*` |
 | [`packages/cli`](./packages/cli) | [`@adaflow/cli`](./packages/cli/README.md) — binário `adaflow`; instala e atualiza as skills nos projetos (`adaflow skills add\|update\|list`) |
 | [`connect/`](./connect/README.md) | Adaflow Connect: spec OpenAPI pública, guia da [Base44](./connect/base44/README.md) com a Backend Function, [MCP remoto](./connect/mcp/README.md) e [blocos para o v0](./connect/v0/README.md) |
-| [`templates/nextjs`](./templates/nextjs) | Starter NextJS + Tailwind 4 + shadcn/ui + Prisma com SSO handoff e chat com IA prontos — via [`create-adaflow-app`](#templates) |
+| [`templates/nextjs`](./templates/nextjs) | Modelo Next.js no [padrão Adalink](./docs/PADRAO-APPS.md): sessão só no servidor, RLS por organização, fila de saída com worker, webhook, gates e CI. Criado por [`create-adaflow-app`](#templates) |
 
 ## Skills
 
@@ -98,6 +98,7 @@ que baixa o template, aplica o nome do projeto, ajusta a dependência do
 ```bash
 pnpm create adaflow-app meu-app
 cd meu-app && pnpm install
+pnpm dev:local   # .env, Postgres no Docker, migrações, app e worker
 ```
 
 Alternativa manual com [`tiged`](https://github.com/tiged/tiged) (sucessor do
@@ -122,7 +123,7 @@ cd meu-app && git init && pnpm install
 
 - [x] `packages/sdk` — SDK TypeScript com client tipado (auth, agents, chat, repositories)
 - [x] `packages/create-adaflow-app` — CLI de scaffold a partir dos templates
-- [x] `templates/nextjs` — starter NextJS (Tailwind 4, shadcn/ui, Prisma) com SSO handoff e chat com IA
+- [x] `templates/nextjs` — modelo Next.js no padrão Adalink (sessão no servidor, Prisma com RLS, fila de saída, gates e CI)
 - [x] Publicar `@adaflow/sdk` e `create-adaflow-app` no registry npm (0.1.0, 2026-07-20)
 - [x] `packages/cli` — `@adaflow/cli` (binário `adaflow`) com `skills add|update|list`
 - [x] Plugin do Claude Code (`adaflow@adalink`) + `packages/mcp` (`@adaflow/mcp`)

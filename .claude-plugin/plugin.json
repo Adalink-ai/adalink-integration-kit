@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "adaflow",
   "displayName": "Adaflow",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Integração com a plataforma Adaflow (Adalink): skills para implementar SSO, especialistas, agentes autônomos, chat OpenAI-compatible, repositórios de conhecimento e governança em apps parceiros, e um servidor MCP que dá ao Claude acesso direto à sua organização no Adaflow.",
   "author": {
     "name": "Adalink AI",

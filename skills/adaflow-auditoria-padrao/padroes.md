@@ -169,12 +169,12 @@ plataforma, que é o mais novo.
 - **Verificar:** existe um emissor de auditoria e governança para o Adaflow, ligado à outbox.
 - **Corrigir:**
   - Job da outbox que envia os eventos pelo cliente do `@adaflow/sdk`, mais `recordAppAccess` no login.
-  - Proxy com allowlist estrita para essas rotas no front, como no template Next.js do kit.
+  - Se a tela também enviar evento, proxy com allowlist estrita só das rotas de auditoria.
 - **Referência:** `adalink-integration-kit/packages/sdk/README.md` (governança),
-  `adalink-integration-kit/templates/nextjs/src/app/api/adaflow/[...path]/route.ts`
+  `adalink-integration-kit/templates/nextjs/src/worker/deliver-audit-event.ts` e `src/kernel/outbox.ts`
 
 ### INT-12 · Uso do integration-kit · O (decidido em 18/12/2026)
-- **Regra:** todo app usa o `@adaflow/sdk` 0.9 ou mais novo, com versão fixada, para sessão SSO, verificação de JWT,
+- **Regra:** todo app usa o `@adaflow/sdk` 0.10 ou mais novo, com versão fixada, para sessão SSO, verificação de JWT,
   auditoria, governança e cliente da plataforma. Implementação própria não é aceita.
 - **Verificar:** dependência `@adaflow/sdk` e versão.
 - **Referência:** `adalink-integration-kit/README.md`
@@ -209,10 +209,10 @@ plataforma, que é o mais novo.
   - A origem esperada vem da configuração do app, nunca do próprio token ou do pedido.
 - **Verificar:** `git grep -n azp` no código do servidor; a comparação acontece depois do `createJwtVerifier` (ou
   equivalente) e antes de criar a sessão local.
-- **Corrigir:** o `createJwtVerifier` do `@adaflow/sdk` ainda não confere `azp`; leia `identity.claims.azp` e
-  compare com a origem pública do app. Exemplo em `kit/docs/INTEGRATED-APPS-GUIDE.md`, "Para qual app o token foi
+- **Corrigir:** passe a origem pública do app em `authorizedParty` do `createJwtVerifier` (SDK 0.10). Exemplo em `kit/docs/INTEGRATED-APPS-GUIDE.md`, "Para qual app o token foi
   emitido (claim `azp`)".
-- **Referência:** `adalink-platform/apps/user-service/src/lib/jwt-authorized-party.ts`
+- **Referência:** `adalink-integration-kit/templates/nextjs/src/modules/identity/infrastructure/adaflow-session.ts`,
+  `adalink-platform/apps/user-service/src/lib/jwt-authorized-party.ts`
 
 ### INT-15 · Saída e troca de papel pelo webhook da organização · O (na produção, após a promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))
 - **Regra:**
@@ -232,7 +232,8 @@ plataforma, que é o mais novo.
   assinatura, compara com `timingSafeEqual` e grava o `id` do evento.
 - **Corrigir:** seguir `kit/docs/INTEGRATED-APPS-GUIDE.md`, "Aviso de saída e de troca de papel (webhook da
   organização)", que traz a verificação da assinatura.
-- **Referência:** `adalink-platform/apps/user-service/src/domain/organization-webhooks/`
+- **Referência:** `adalink-integration-kit/templates/nextjs/src/app/hooks/adaflow/[organizationId]/route.ts`,
+  `adalink-platform/apps/user-service/src/domain/organization-webhooks/`
 
 ---
 
@@ -727,7 +728,7 @@ plataforma, que é o mais novo.
 |---|---|
 | Caminho da IA | Pelo Adaflow: `/v1/openai`, com ferramentas do app por especialista e MCP; motor direto no Vercel AI Gateway só como opcional por organização (IA-02) |
 | Nomes das variáveis | Prefixo `ADAFLOW_`, tabela do INT-13 |
-| `@adaflow/sdk` | Obrigatório, 0.9 ou mais novo (INT-12) |
+| `@adaflow/sdk` | Obrigatório, 0.10 ou mais novo (INT-12) |
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` (IA-03) |
 | Tamanho de arquivo | 300 linhas (QUA-02) |
 | Auditoria, DLP, compliance e governança | Tudo vai ao Adaflow (INT-11) |

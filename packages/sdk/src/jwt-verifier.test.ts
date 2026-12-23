@@ -112,6 +112,29 @@ describe('createJwtVerifier', () => {
     await expectCode(verifierWith(jwksFetch(), { audience: 'app-b' }).verify(token), 'invalid_audience');
   });
 
+  it('recusa token emitido para outro app (azp)', async () => {
+    const verifier = verifierWith(jwksFetch(), { authorizedParty: 'https://meuapp.adalink.app/' });
+    const identity = await verifier.verify(await sign(claims({ azp: 'https://meuapp.adalink.app' })));
+    expect(identity.authorizedParty).toBe('https://meuapp.adalink.app');
+    for (const azp of ['https://outro.adalink.app', '', 42, null]) {
+      await expectCode(verifier.verify(await sign(claims({ azp }))), 'invalid_authorized_party');
+    }
+  });
+
+  it('token sem azp passa por padrão e é recusado com requireAuthorizedParty', async () => {
+    const authorizedParty = ['https://meuapp.adalink.app', 'http://localhost:3000'];
+    await expect(verifierWith(jwksFetch(), { authorizedParty }).verify(await sign(claims()))).resolves.toBeTruthy();
+    await expectCode(
+      verifierWith(jwksFetch(), { authorizedParty, requireAuthorizedParty: true }).verify(await sign(claims())),
+      'invalid_authorized_party',
+    );
+  });
+
+  it('configuração de azp inválida falha na criação', () => {
+    expect(() => verifierWith(jwksFetch(), { authorizedParty: 'meuapp' })).toThrow(/authorizedParty/);
+    expect(() => verifierWith(jwksFetch(), { requireAuthorizedParty: true })).toThrow(/authorizedParty/);
+  });
+
   it('recusa token malformado', async () => {
     const verifier = verifierWith(jwksFetch());
     await expectCode(verifier.verify('abc'), 'malformed');

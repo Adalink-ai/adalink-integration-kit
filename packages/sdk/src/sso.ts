@@ -64,3 +64,54 @@ export function consumeSsoFragment(options: ConsumeSsoTokenOptions = {}): SsoFra
   }
   return { token: decodeURIComponent(raw), code: code ? decodeURIComponent(code) : null };
 }
+
+/** Parâmetro que leva o estado do login até a página de callback. */
+export const SERVER_LOGIN_STATE_PARAM = 'adaflow_state';
+
+export type ServerLoginResult =
+  /** `returnTo`: caminho interno pedido no início do login (default `/`). */
+  | { ok: true; returnTo: string }
+  /**
+   * `no_code`: a volta não trouxe o código. `rejected`: código vencido ou login
+   * que não começou neste navegador; ofereça entrar de novo. `unavailable`: o
+   * Adaflow ou o app não respondeu.
+   */
+  | { ok: false; reason: 'no_code' | 'rejected' | 'unavailable' };
+
+let serverLoginInFlight: Promise<ServerLoginResult> | null = null;
+
+/**
+ * Página de callback do login conduzido pelo servidor
+ * (`createSsoSessionProxy({ serverLogin })`): manda o código ao backend do app
+ * (`authUrl`), que guarda a sessão no cookie. O JWT do fragment é descartado
+ * sem ser guardado, e a URL é limpa em todos os casos.
+ */
+export function completeServerLogin(options: { authUrl: string }): Promise<ServerLoginResult> {
+  // O StrictMode do React roda o efeito duas vezes, e o código só vale uma.
+  serverLoginInFlight ??= exchangeServerLogin(options.authUrl).finally(() => {
+    serverLoginInFlight = null;
+  });
+  return serverLoginInFlight;
+}
+
+async function exchangeServerLogin(authUrl: string): Promise<ServerLoginResult> {
+  const url = new URL(window.location.href);
+  const code = new URLSearchParams(url.hash.slice(1)).get('sso_code');
+  const state = url.searchParams.get(SERVER_LOGIN_STATE_PARAM);
+  url.searchParams.delete(SERVER_LOGIN_STATE_PARAM);
+  window.history.replaceState(null, '', url.pathname + url.search);
+  if (!code) return { ok: false, reason: 'no_code' };
+  try {
+    const res = await fetch(`${authUrl.replace(/\/$/, '')}/v1/auth/partner/handoff/exchange`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: decodeURIComponent(code), state }),
+      credentials: 'include',
+    });
+    if (!res.ok) return { ok: false, reason: res.status >= 500 ? 'unavailable' : 'rejected' };
+    const { returnTo } = (await res.json()) as { returnTo?: unknown };
+    return { ok: true, returnTo: typeof returnTo === 'string' ? returnTo : '/' };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSsoSessionProxy } from './sso-session-proxy.js';
+import { createSsoSessionProxy, SsoSessionUnavailableError } from './sso-session-proxy.js';
 
 const GATEWAY = 'https://gateway.test';
 const APP = 'https://app.test/api/adaflow-auth';
@@ -118,5 +118,155 @@ describe('createSsoSessionProxy', () => {
     const proxy = createSsoSessionProxy({ gatewayUrl: GATEWAY, secret: SECRET, fetch: vi.fn() });
     expect(await proxy.handle(new Request(`${APP}/outra`))).toBeNull();
     expect((await proxy.handleOrNotFound(new Request(`${APP}/outra`))).status).toBe(404);
+  });
+});
+
+describe('createSsoSessionProxy com o JWT só no servidor', () => {
+  const NOW = Date.UTC(2026, 11, 22, 12, 0, 0);
+  const jwt = (id: string, expMs: number) =>
+    `h.${Buffer.from(JSON.stringify({ id, exp: expMs / 1000 })).toString('base64url')}.s`;
+  const appRequest = (cookie: string) => new Request('https://app.test/api/documentos', { headers: { cookie } });
+
+  const serverLogin = { adaflowUrl: 'https://adaflow.test', appUrl: 'https://app.test' };
+
+  async function begin(proxy: ReturnType<typeof createSsoSessionProxy>, query = '') {
+    const res = await proxy.handleOrNotFound(new Request(`${APP}/login${query}`));
+    const handoff = new URL(res.headers.get('location') ?? '');
+    const callback = new URL(handoff.searchParams.get('redirect-url') ?? '');
+    return { res, handoff, callback, cookie: cookieFrom(res), state: callback.searchParams.get('adaflow_state') };
+  }
+  const finish = (proxy: ReturnType<typeof createSsoSessionProxy>, state: unknown, cookie: string) =>
+    proxy.handleOrNotFound(
+      new Request(`${APP}/v1/auth/partner/handoff/exchange`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ code: 'codigo-1', state }),
+      }),
+    );
+
+  async function loggedIn(clock: { now: number }, ...renewals: Response[]) {
+    const { fetchMock, calls } = gatewayAnswers(Response.json({ token: 'sessao-7-dias' }), ...renewals);
+    const proxy = createSsoSessionProxy({
+      gatewayUrl: GATEWAY,
+      secret: SECRET,
+      serverLogin,
+      fetch: fetchMock,
+      now: () => clock.now,
+    });
+    const login = await begin(proxy);
+    const cookie = cookieFrom(await finish(proxy, login.state, login.cookie));
+    return { proxy, cookie, calls };
+  }
+
+  it('começa o login com estado em cookie que o JavaScript não lê e volta ao caminho pedido', async () => {
+    const { fetchMock, calls } = gatewayAnswers(Response.json({ token: 'sessao-7-dias' }));
+    const proxy = createSsoSessionProxy({ gatewayUrl: GATEWAY, secret: SECRET, serverLogin, fetch: fetchMock });
+    const login = await begin(proxy, `?returnTo=${encodeURIComponent('/itens?faixa=30')}`);
+    expect(login.res.status).toBe(302);
+    expect(login.handoff.origin + login.handoff.pathname).toBe('https://adaflow.test/sso/handoff');
+    expect(login.callback.origin + login.callback.pathname).toBe('https://app.test/auth/callback');
+    expect(login.res.headers.get('set-cookie')).toMatch(
+      /^__Host-adaflow_login=[A-Za-z0-9_-]+; Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/,
+    );
+    const res = await finish(proxy, login.state, login.cookie);
+    expect(await res.json()).toEqual({ ok: true, returnTo: '/itens?faixa=30' });
+    expect(res.headers.getSetCookie()).toHaveLength(2);
+    expect(res.headers.getSetCookie()[1]).toContain('__Host-adaflow_login=; Path=/; Max-Age=0');
+    expect(new Headers(calls[0]?.init?.headers).get('origin')).toBe('https://app.test');
+  });
+
+  it('recusa estado ausente, trocado ou de outro navegador, sem gastar o código', async () => {
+    const { fetchMock, calls } = gatewayAnswers();
+    const proxy = createSsoSessionProxy({ gatewayUrl: GATEWAY, secret: SECRET, serverLogin, fetch: fetchMock });
+    const mine = await begin(proxy);
+    const other = await begin(proxy);
+    for (const [state, cookie] of [
+      [undefined, mine.cookie],
+      [other.state, mine.cookie],
+      [mine.state, ''],
+      [mine.state, '__Host-adaflow_login=adulterado'],
+    ] as const) {
+      const res = await finish(proxy, state, cookie);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'state_mismatch' });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each(['https://mal.test', '//mal.test', '/\\mal.test', '/\t/mal.test', 'painel', ''])(
+    'returnTo externo ou torto vira a raiz: %j',
+    async (returnTo) => {
+      const { fetchMock } = gatewayAnswers(Response.json({ token: 'sessao-7-dias' }));
+      const proxy = createSsoSessionProxy({ gatewayUrl: GATEWAY, secret: SECRET, serverLogin, fetch: fetchMock });
+      const login = await begin(proxy, `?returnTo=${encodeURIComponent(returnTo)}`);
+      const res = await finish(proxy, login.state, login.cookie);
+      expect(await res.json()).toEqual({ ok: true, returnTo: '/' });
+    },
+  );
+
+  it('sem serverLogin a rota de login não existe', async () => {
+    const proxy = createSsoSessionProxy({ gatewayUrl: GATEWAY, secret: SECRET });
+    expect((await proxy.handleOrNotFound(new Request(`${APP}/login`))).status).toBe(404);
+  });
+
+  it('não entrega o JWT ao navegador', async () => {
+    const { proxy, cookie, calls } = await loggedIn({ now: NOW });
+    const res = await proxy.handleOrNotFound(new Request(`${APP}/v1/auth/token`, { headers: { cookie } }));
+    expect(res.status).toBe(404);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('renova uma vez para chamadas simultâneas, reaproveita e renova perto de vencer', async () => {
+    const clock = { now: NOW };
+    const first = jwt('a', NOW + 900_000);
+    const second = jwt('b', NOW + 1_800_000);
+    const { proxy, cookie, calls } = await loggedIn(
+      clock,
+      Response.json({ token: first }),
+      Response.json({ token: second }),
+    );
+    const answers = await Promise.all([proxy.getJwt(appRequest(cookie)), proxy.getJwt(appRequest(cookie))]);
+    expect(answers).toEqual([first, first]);
+    expect(await proxy.getJwt(appRequest(cookie))).toBe(first);
+    expect(calls).toHaveLength(2);
+    clock.now = NOW + 880_000;
+    expect(await proxy.getJwt(appRequest(cookie))).toBe(second);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('sem cookie ou com sessão recusada devolve null', async () => {
+    const { proxy, cookie } = await loggedIn({ now: NOW }, new Response(null, { status: 401 }));
+    expect(await proxy.getJwt(appRequest(''))).toBeNull();
+    expect(await proxy.getJwt(appRequest('adaflow_session=adulterado'))).toBeNull();
+    expect(await proxy.getJwt(appRequest(cookie))).toBeNull();
+  });
+
+  it('gateway fora do ar não vira sessão morta, e a próxima chamada tenta de novo', async () => {
+    const token = jwt('a', NOW + 900_000);
+    const { proxy, cookie } = await loggedIn(
+      { now: NOW },
+      new Response(null, { status: 502 }),
+      Response.json({ token }),
+    );
+    await expect(proxy.getJwt(appRequest(cookie))).rejects.toBeInstanceOf(SsoSessionUnavailableError);
+    expect(await proxy.getJwt(appRequest(cookie))).toBe(token);
+  });
+
+  it('sair descarta o JWT guardado', async () => {
+    const { proxy, cookie } = await loggedIn(
+      { now: NOW },
+      Response.json({ token: jwt('a', NOW + 900_000) }),
+      new Response(null, { status: 200 }),
+      new Response(null, { status: 401 }),
+    );
+    await proxy.getJwt(appRequest(cookie));
+    await proxy.handleOrNotFound(
+      new Request(`${APP}/v1/auth/sign-out`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: '{}',
+      }),
+    );
+    expect(await proxy.getJwt(appRequest(cookie))).toBeNull();
   });
 });

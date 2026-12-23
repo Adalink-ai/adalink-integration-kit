@@ -37,7 +37,7 @@ function parseMessages(value: unknown): ChatMessage[] | null {
     const m = item as { role?: unknown; content?: unknown };
     if (typeof m?.role !== 'string' || !ROLES.has(m.role)) return null;
     if (typeof m.content !== 'string' || m.content.length > MAX_CONTENT_CHARS) return null;
-    messages.push({ role: m.role as ChatMessage['role'], content: m.content });
+    messages.push({ role: m.role as 'system' | 'user' | 'assistant', content: m.content });
   }
   return messages;
 }

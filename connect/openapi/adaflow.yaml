@@ -194,7 +194,7 @@ paths:
         Esta spec descreve só mensagens de texto, sem `response_format` nem
         `tools`. A rota em si já aplica e valida `response_format` e aceita
         imagem como `data:` URL (contrato completo em docs/OPENAI-COMPAT.md do
-        integration-kit). Disponível após o deploy de homolog do PR
+        integration-kit). Disponível na homolog; na produção, só depois da promoção do PR
         [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800): `tools` com modelo do catálogo, PDF, imagem por URL
         `https://` e `assistant:<slug>`.
       requestBody:

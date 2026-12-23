@@ -11,12 +11,25 @@ import { TelemetryResource } from './resources/telemetry.js';
 export type { AdaflowClientOptions, CallOptions, RetryOptions, TokenProvider } from './http.js';
 export { DEFAULT_BASE_URL, resolveBaseUrl } from './http.js';
 export { AdaflowApiError } from './errors.js';
-export { buildHandoffUrl, consumeSsoFragment, consumeSsoToken } from './sso.js';
-export type { ConsumeSsoTokenOptions, SsoFragment } from './sso.js';
+export {
+  buildHandoffUrl,
+  completeServerLogin,
+  consumeSsoFragment,
+  consumeSsoToken,
+} from './sso.js';
+export type { ConsumeSsoTokenOptions, ServerLoginResult, SsoFragment } from './sso.js';
 export { createSsoSession, readJwtExpMs } from './sso-session.js';
 export type { SsoSession, SsoSessionOptions } from './sso-session.js';
-export { createSsoSessionProxy } from './sso-session-proxy.js';
-export type { SsoSessionProxy, SsoSessionProxyOptions } from './sso-session-proxy.js';
+export { createSsoSessionProxy, SsoSessionUnavailableError } from './sso-session-proxy.js';
+export type { ServerLoginConfig, SsoSessionProxy, SsoSessionProxyOptions } from './sso-session-proxy.js';
+export { AdaflowWebhookError, verifyWebhook } from './webhook.js';
+export type {
+  AdaflowWebhookErrorCode,
+  AdaflowWebhookEvent,
+  MemberRemovedEvent,
+  MemberRoleChangedEvent,
+  VerifyWebhookInput,
+} from './webhook.js';
 export { createJwtVerifier, AdaflowTokenError } from './jwt-verifier.js';
 export type {
   AdaflowIdentity,
@@ -55,14 +68,31 @@ export type {
   TrackResult,
 } from './resources/governance.js';
 export type { PageView } from './resources/telemetry.js';
+export { ChatObjectError, imagePart, pdfPart } from './resources/chat.js';
 export type {
-  ChatMessage,
-  ChatParams,
+  ChatAssistantMessage,
   ChatCompletion,
   ChatCompletionChunk,
+  ChatContentPart,
+  ChatFilePart,
+  ChatImagePart,
+  ChatMessage,
+  ChatObjectParams,
+  ChatObjectResult,
+  ChatParams,
+  ChatResponseFormat,
   ChatResult,
   ChatStream,
+  ChatSystemMessage,
+  ChatTextPart,
+  ChatTool,
+  ChatToolCall,
+  ChatToolCallDelta,
+  ChatToolChoice,
+  ChatToolMessage,
   ChatUsage,
+  ChatUserMessage,
+  JsonSchema,
 } from './resources/chat.js';
 export type {
   AutonomousAgent,

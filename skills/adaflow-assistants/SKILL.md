@@ -28,7 +28,7 @@ Para chamada pontual de LLM (classificação, extração), use a skill
 ## Passos de implementação
 
 1. **Descobrir o especialista.** Hoje ele não aparece em `GET /models` e
-   `model` aceita só `assistant:<uuid>`. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: `GET /v1/openai/models` lista, depois do catálogo, os
+   `model` aceita só `assistant:<uuid>`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: `GET /v1/openai/models` lista, depois do catálogo, os
    especialistas que a credencial pode usar (`assistant:<uuid>`, com `name` e
    `description`, até 200), e `model` aceita também `assistant:<slug>`: o slug
    de um especialista de plataforma ou o `externalId` do especialista que o app
@@ -55,7 +55,7 @@ Para chamada pontual de LLM (classificação, extração), use a skill
    `mcp_bib_normas_bacen_buscar_norma`). Use o nome completo no prompt do
    especialista quando citar tools.
 
-   **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)** (seção 3.5 do guia):
+   **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)** (seção 3.5 do guia):
    - **DLP nas tools MCP.** As regras DLP da organização passam pelos
      argumentos (indo ao servidor do app) e pelo resultado (voltando ao
      modelo). Bloquear: a chamada não chega ao servidor, ou o resultado é
@@ -108,13 +108,12 @@ Para chamada pontual de LLM (classificação, extração), use a skill
   usuário, não erro de sistema.
 - `response_format` (`json_schema`) é aplicado e validado também com
   especialista; imagem entra como `data:` URL. `tools` do cliente com
-  `assistant:` responde `400 unsupported_parameter`, inclusive depois do
-  deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800): as tools do especialista rodam no
+  `assistant:` responde `400 unsupported_parameter`, inclusive com o PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800): as tools do especialista rodam no
   servidor, e as do app entram como servidor MCP (passo 2). Campo fora do
   contrato responde `400 unsupported_parameter`.
 - **Aprovação e JSON na mesma chamada.** A aprovação humana de tool só existe
   no stream AG-UI. Hoje o AG-UI recusa `response_format`: separe a extração e
-  a conversa que age. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: AG-UI com
+  a conversa que age. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: AG-UI com
   `response_format` junto, o JSON validado sai no fim do turno, depois da
   aprovação (`CUSTOM` `structured_output`), numa chamada só.
 - **Sem usuário logado (página pública)**: app token só no servidor do app,
@@ -131,7 +130,7 @@ Para chamada pontual de LLM (classificação, extração), use a skill
    nova — a resposta deve referenciar o turno 1.
 3. Erros: UUID inexistente → `404 model_not_found`; nenhum erro engolido
    silenciosamente (todo catch loga e dá feedback na UI).
-4. Depois do deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800): o especialista aparece em
+4. Na homolog e, na produção, depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800): o especialista aparece em
    `GET /v1/openai/models`, `assistant:<externalId>` responde como o UUID, e
    uma tool MCP chamada com um dado que a regra DLP da organização mascara
    chega ao servidor do app como `[REDACTED:TIPO]` sem derrubar a tool.

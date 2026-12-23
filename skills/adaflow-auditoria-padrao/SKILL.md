@@ -149,7 +149,7 @@ Siga `modelo-prd.md` à risca.
   - Integração **incompleta** (ex.: SSO escrito mas não ligado) sem exposição é P1, não P0.
   - **P1:** demais itens O de INT, SEG, IA e ARQ, e TST-02.
   - **P2:** demais itens O (QUA, TST, OPS, PRO, DOC, UX).
-  - **P3:** itens R, e itens ou trechos marcados "após o deploy do PR ..." no catálogo (recurso da plataforma em
+  - **P3:** itens R, e itens ou trechos marcados "na produção, após a promoção do PR ..." no catálogo (recurso da plataforma em
     homologação), com a nota "recurso da plataforma em homologação".
 - **"Como corrigir"** é concreto, para outro dev executar sem você:
   - arquivos do próprio repositório a criar ou alterar;

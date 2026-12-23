@@ -1,21 +1,86 @@
 import type { CallOptions, HttpTransport } from '../http.js';
 import { parseSse } from '../sse.js';
 
-export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  /**
-   * Somente texto. A rota ainda não aceita conteúdo multimodal (PDF/imagem) —
-   * um array de partes responde `400 invalid_request_error`.
-   */
+/** Trecho de texto de uma mensagem com partes. */
+export interface ChatTextPart {
+  type: 'text';
+  text: string;
+}
+
+/** Imagem: `data:` URL (PNG, JPEG, WEBP, GIF) ou URL `https://` pública. */
+export interface ChatImagePart {
+  type: 'image_url';
+  image_url: { url: string };
+}
+
+/** PDF em `data:application/pdf;base64,...`. */
+export interface ChatFilePart {
+  type: 'file';
+  file: { filename?: string; file_data: string };
+}
+
+export type ChatContentPart = ChatTextPart | ChatImagePart | ChatFilePart;
+
+/** Chamada que o modelo pediu e o app executa. `arguments` é JSON em texto. */
+export interface ChatToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+export interface ChatSystemMessage {
+  role: 'system';
   content: string;
 }
+
+export interface ChatUserMessage {
+  role: 'user';
+  /**
+   * Texto, ou partes com imagem e PDF. A plataforma só aceita imagem e PDF na
+   * ÚLTIMA mensagem: até 5 de cada, 5 MB por imagem, 10 MB por PDF e 12 MB no
+   * total. Monte com `imagePart` e `pdfPart`.
+   */
+  content: string | ChatContentPart[];
+}
+
+export interface ChatAssistantMessage {
+  role: 'assistant';
+  /** `null` quando o turno só trouxe `tool_calls`. */
+  content: string | null;
+  tool_calls?: ChatToolCall[];
+}
+
+/** Resultado de uma ferramenta do app, um por `tool_call`. */
+export interface ChatToolMessage {
+  role: 'tool';
+  tool_call_id: string;
+  content: string;
+}
+
+export type ChatMessage = ChatSystemMessage | ChatUserMessage | ChatAssistantMessage | ChatToolMessage;
+
+/** JSON Schema, no formato que o provedor aceita (até 32 KB). */
+export type JsonSchema = Record<string, unknown>;
+
+export type ChatResponseFormat =
+  | { type: 'text' }
+  | { type: 'json_object' }
+  | { type: 'json_schema'; json_schema: { name: string; description?: string; schema: JsonSchema; strict?: boolean } };
+
+/** Ferramenta executada pelo app. Até 64 por chamada, 32 KB somadas. */
+export interface ChatTool {
+  type: 'function';
+  function: { name: string; description?: string; parameters?: JsonSchema; strict?: boolean };
+}
+
+export type ChatToolChoice = 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
 
 export interface ChatParams {
   /**
    * `<gatewayId>` do catálogo (ex.: `anthropic/claude-haiku-4.5`) para chamada
    * genérica, ou `assistant:<uuid>` para conversar com um especialista
-   * (skills, conectores, tools MCP e governança do especialista valem; RAG
-   * ainda não é aplicado nesta rota).
+   * (skills, conectores, tools MCP e governança do especialista valem; a base
+   * de conhecimento é consultada quando ele está com RAG ligado).
    */
   model: string;
   messages: ChatMessage[];
@@ -33,6 +98,31 @@ export interface ChatParams {
    * que já traz `usage` na resposta.
    */
   includeUsage?: boolean;
+  /**
+   * Formato da resposta. Com `json_schema` a plataforma valida o JSON e falha
+   * com `structured_output_invalid` fora do formato. Para receber o objeto já
+   * lido, use `createObject()`.
+   */
+  responseFormat?: ChatResponseFormat;
+  /**
+   * Ferramentas que o APP executa. Só com modelo do catálogo e sem `chatId`:
+   * com `assistant:<uuid>` as ferramentas são as do especialista.
+   */
+  tools?: ChatTool[];
+  toolChoice?: ChatToolChoice;
+  /** `false` limita a uma chamada de ferramenta por resposta. */
+  parallelToolCalls?: boolean;
+  /**
+   * Marca do app na mensagem (até 16 pares; chave até 64 e valor até 512
+   * caracteres). Não entra no prompt.
+   */
+  metadata?: Record<string, string>;
+}
+
+export interface ChatObjectParams extends Omit<ChatParams, 'responseFormat' | 'tools' | 'toolChoice' | 'parallelToolCalls' | 'includeUsage'> {
+  /** Nome do formato: letras, números, `_` ou `-`, até 64 caracteres. */
+  name: string;
+  schema: JsonSchema;
 }
 
 export interface ChatUsage {
@@ -46,12 +136,20 @@ export interface ChatCompletion {
   object: string;
   choices: Array<{
     index: number;
-    message: { role: string; content: string };
-    /** `length` = truncado por `maxTokens` (o `content` pode vir vazio). */
+    message: { role: string; content: string | null; tool_calls?: ChatToolCall[] };
+    /** `length` = truncado por `maxTokens`; `tool_calls` = o app precisa executar ferramentas. */
     finish_reason: string | null;
   }>;
   /** Omitido quando o provider não informou os tokens — nunca vem zerado. */
   usage?: ChatUsage;
+}
+
+/** Pedaço de uma chamada no stream: junte os `arguments` pelo `index`. */
+export interface ChatToolCallDelta {
+  index: number;
+  id?: string;
+  type?: 'function';
+  function?: { name?: string; arguments?: string };
 }
 
 export interface ChatCompletionChunk {
@@ -60,7 +158,7 @@ export interface ChatCompletionChunk {
   /** Vazio no chunk final de `usage` (quando `includeUsage: true`). */
   choices: Array<{
     index: number;
-    delta: { role?: string; content?: string };
+    delta: { role?: string; content?: string | null; tool_calls?: ChatToolCallDelta[] };
     finish_reason: string | null;
   }>;
   usage?: ChatUsage;
@@ -70,13 +168,58 @@ export interface ChatResult {
   completion: ChatCompletion;
   /** Conteúdo da primeira choice — atalho para o caso comum. */
   content: string;
+  /** Chamadas de ferramenta pedidas pelo modelo; vazio quando não há. */
+  toolCalls: ChatToolCall[];
   /** Id efetivo da conversa (header x-chat-id) — persista para o próximo turno. */
   chatId?: string;
+}
+
+export interface ChatObjectResult<T> {
+  /** Objeto já lido do JSON que a plataforma validou contra o schema. */
+  data: T;
+  completion: ChatCompletion;
+  chatId?: string;
+}
+
+/** A resposta terminou sem um JSON completo (cortada, filtrada ou ilegível). */
+export class ChatObjectError extends Error {
+  readonly code: 'truncated' | 'content_filter' | 'invalid_json';
+
+  constructor(code: ChatObjectError['code'], message: string) {
+    super(message);
+    this.name = 'ChatObjectError';
+    this.code = code;
+  }
 }
 
 export interface ChatStream extends AsyncIterable<ChatCompletionChunk> {
   /** Id efetivo da conversa (header x-chat-id) — persista para o próximo turno. */
   chatId?: string;
+}
+
+function toBase64(data: Uint8Array | ArrayBuffer): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  let binary = '';
+  // Em blocos: espalhar o arquivo inteiro num só fromCharCode estoura a pilha.
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/** Parte de PDF para a última mensagem `user`. */
+export function pdfPart(data: Uint8Array | ArrayBuffer, filename?: string): ChatFilePart {
+  return {
+    type: 'file',
+    file: { ...(filename ? { filename } : {}), file_data: `data:application/pdf;base64,${toBase64(data)}` },
+  };
+}
+
+/** Parte de imagem a partir dos bytes (`contentType`, ex.: `image/png`) ou de uma URL `https://`. */
+export function imagePart(source: string | { data: Uint8Array | ArrayBuffer; contentType: string }): ChatImagePart {
+  const url =
+    typeof source === 'string' ? source : `data:${source.contentType};base64,${toBase64(source.data)}`;
+  return { type: 'image_url', image_url: { url } };
 }
 
 const CHAT_PATH = '/v1/openai/chat/completions';
@@ -90,15 +233,20 @@ function toBody(params: ChatParams, stream: boolean): Record<string, unknown> {
     chat_id: params.chatId,
     stream,
     stream_options: stream && params.includeUsage ? { include_usage: true } : undefined,
+    response_format: params.responseFormat,
+    tools: params.tools,
+    tool_choice: params.toolChoice,
+    parallel_tool_calls: params.parallelToolCalls,
+    metadata: params.metadata,
   };
 }
 
 /**
  * Chat via API OpenAI-compatible (`/v1/openai`) — genérico ou especialista.
  *
- * Limitações da rota: sem saída estruturada (`response_format` é descartado
- * pelo gateway sem erro), sem `tools` do cliente e sem conteúdo multimodal.
- * No modo `assistant:<uuid>` o RAG das bases do especialista não é aplicado.
+ * Aceita texto, imagem e PDF, saída estruturada e ferramentas do app. PDF,
+ * imagem por URL e `tools` dependem da versão da plataforma: num ambiente
+ * anterior a ela a chamada responde 400, nunca é ignorada em silêncio.
  */
 export class ChatResource {
   constructor(private readonly http: HttpTransport) {}
@@ -111,11 +259,38 @@ export class ChatResource {
       body: toBody(params, false),
     });
     const completion = (await res.json()) as ChatCompletion;
+    const message = completion.choices[0]?.message;
     return {
       completion,
-      content: completion.choices[0]?.message.content ?? '',
+      content: message?.content ?? '',
+      toolCalls: message?.tool_calls ?? [],
       chatId: res.headers.get('x-chat-id') ?? undefined,
     };
+  }
+
+  /**
+   * Completion que devolve um objeto no formato do `schema`. A plataforma
+   * valida o JSON; resposta cortada por `maxTokens` ou filtrada chega sem
+   * validação, e por isso vira `ChatObjectError` em vez de dado parcial.
+   */
+  async createObject<T>(params: ChatObjectParams, options?: CallOptions): Promise<ChatObjectResult<T>> {
+    const { name, schema, ...rest } = params;
+    const { completion, content, chatId } = await this.create(
+      { ...rest, responseFormat: { type: 'json_schema', json_schema: { name, schema } } },
+      options,
+    );
+    const reason = completion.choices[0]?.finish_reason;
+    if (reason === 'length') {
+      throw new ChatObjectError('truncated', 'A resposta foi cortada antes de o JSON terminar: aumente maxTokens.');
+    }
+    if (reason === 'content_filter') {
+      throw new ChatObjectError('content_filter', 'O provedor filtrou a resposta.');
+    }
+    try {
+      return { data: JSON.parse(content) as T, completion, chatId };
+    } catch {
+      throw new ChatObjectError('invalid_json', 'A resposta não é um JSON válido.');
+    }
   }
 
   /** Completion em streaming — itere os chunks; termina no `[DONE]`. */

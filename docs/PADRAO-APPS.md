@@ -55,8 +55,7 @@ O PRD traz:
 Nível **O** = obrigatório; **R** = recomendado. Detalhe de
 cada item em [`padroes.md`](../skills/adaflow-auditoria-padrao/padroes.md).
 
-\* Recurso da plataforma em homologação: disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800), ainda não em
-produção. Até chegar a produção, a auditoria cobra o item como P3, com a nota "recurso da plataforma em
+\* Recurso da plataforma em homologação: disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800). Até chegar a produção, a auditoria cobra o item como P3, com a nota "recurso da plataforma em
 homologação"; depois, vale o nível da tabela.
 
 ### INT: integração com a plataforma Adalink (Adaflow)
@@ -66,7 +65,7 @@ homologação"; depois, vale o nível da tabela.
 | INT-01 | Entrada pelo repasse SSO do Adaflow (`/sso/handoff`), sem autenticação paralela incompatível | O |
 | INT-02 | JWT validado no servidor pela JWKS (EdDSA, `iss`, expiração); o `aud` é igual ao `iss` em todo token e não diz o app | O |
 | INT-03 | `sso_code` trocado no servidor (`POST /v1/auth/partner/handoff/exchange`) | O |
-| INT-04 | Sessão de 7 dias só no backend (`backendSession` + `createSsoSessionProxy`); nada de sessão ou credencial em `localStorage` ou `NEXT_PUBLIC_*` | O |
+| INT-04 | Sessão de 7 dias só no backend (`createSsoSessionProxy`, de preferência com `serverLogin`, que tira do navegador também o JWT de 15 minutos); nada de sessão ou credencial em `localStorage` ou `NEXT_PUBLIC_*` | O |
 | INT-05 | Fragmento limpo com `replaceState`, estado anti-CSRF em cookie `httpOnly` curto, sem `/sso/finish` | O |
 | INT-06 | App em `*.adalink.app` ou `*.adalink.ai` com HTTPS; hosts de retorno em `ADAFLOW_SSO_REDIRECT_HOSTS` | O |
 | INT-07 | Identidade não concede permissão: o papel do Adaflow não vira permissão no app | O |
@@ -74,10 +73,10 @@ homologação"; depois, vale o nível da tabela.
 | INT-09 | Só rotas cobertas pelos escopos da credencial usada (tabela do guia da plataforma); escopo novo por PR | O |
 | INT-10 | Credencial do app (`ADAFLOW_APP_TOKEN`) só no servidor; prefira o JWT da pessoa | O |
 | INT-11 | Auditoria, governança, compliance e DLP enviadas ao Adaflow pela outbox (`audit.ingest`, `recordAppAccess`) | O |
-| INT-12 | `@adaflow/sdk` 0.9 ou mais novo obrigatório, com versão fixada | O |
+| INT-12 | `@adaflow/sdk` 0.10 ou mais novo obrigatório, com versão fixada | O |
 | INT-13 | Variáveis com prefixo `ADAFLOW_` (`ADAFLOW_URL`, `ADAFLOW_GATEWAY_URL`, `ADAFLOW_JWKS_URL`, `ADAFLOW_JWT_ISSUER`, `ADAFLOW_APP_SLUG`, `ADAFLOW_APP_TOKEN`, `ADAFLOW_SSO_REDIRECT_HOSTS`, `ADAFLOW_SESSION_SECRET`…) | O |
-| INT-14 | Recusar o JWT com `azp` diferente da origem do app; aceitar sem `azp` até a claim estar ligada há mais de 7 dias | O\* |
-| INT-15 | Webhook da organização (`organization.member.removed` e `organization.member.role.changed`) com HMAC conferido, idempotência pelo `id` e sessão local encerrada na saída | O\* |
+| INT-14 | Recusar o JWT com `azp` diferente da origem do app (`authorizedParty` do `createJwtVerifier`); aceitar sem `azp` até a claim estar ligada há mais de 7 dias | O\* |
+| INT-15 | Webhook da organização (`organization.member.removed` e `organization.member.role.changed`) com HMAC conferido (`verifyWebhook`), idempotência pelo `id` e sessão local encerrada na saída | O\* |
 
 ### IA
 

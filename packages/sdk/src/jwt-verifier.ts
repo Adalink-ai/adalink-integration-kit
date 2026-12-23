@@ -22,6 +22,11 @@ export interface AdaflowIdentity {
   role?: string;
   /** Sessão do Adaflow que emitiu o token. */
   sessionId?: string;
+  /**
+   * Origem do app para o qual o token foi emitido (claim `azp`, ex.:
+   * `https://meuapp.adalink.app`). Ausente em sessões anteriores à claim.
+   */
+  authorizedParty?: string;
   issuedAt?: Date;
   expiresAt: Date;
   /** Payload completo, para claims que o SDK não tipa. */
@@ -37,6 +42,7 @@ export type AdaflowTokenErrorCode =
   | 'not_yet_valid'
   | 'invalid_issuer'
   | 'invalid_audience'
+  | 'invalid_authorized_party'
   | 'jwks_unavailable';
 
 /** Token recusado. `code` diz o motivo sem expor o token. */
@@ -57,6 +63,17 @@ export interface JwtVerifierOptions {
   issuer?: string;
   /** Audience esperada (`aud`). Sem ela, a audience não é conferida. */
   audience?: string;
+  /**
+   * Origem deste app (`https://meuapp.adalink.app`), ou a lista delas. Recusa
+   * token emitido para OUTRO app integrado: `iss` e `aud` são iguais para
+   * todos, só a claim `azp` os separa. Informe sempre em produção.
+   */
+  authorizedParty?: string | string[];
+  /**
+   * Recusa também o token SEM `azp`. Default: `false`, porque a claim depende
+   * da versão da plataforma e sessões antigas não a trazem.
+   */
+  requireAuthorizedParty?: boolean;
   /** Folga de relógio em segundos para `exp`/`nbf`. Default: 5. */
   clockToleranceSec?: number;
   /** Quanto tempo o JWKS fica em cache, em ms. Default: 10 min. */
@@ -112,6 +129,15 @@ const str = (value: unknown): string | undefined =>
 const epoch = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
+/** Origem em forma canônica, para barra final ou maiúscula não virar recusa. */
+function toOrigin(value: string): string {
+  try {
+    return new URL(value).origin;
+  } catch {
+    throw new Error(`createJwtVerifier: authorizedParty precisa ser uma origem completa, recebido "${value}".`);
+  }
+}
+
 /** Verificador com cache de JWKS. Crie um por processo e reutilize. */
 export interface JwtVerifier {
   verify(token: string): Promise<AdaflowIdentity>;
@@ -121,6 +147,11 @@ export function createJwtVerifier(options: JwtVerifierOptions): JwtVerifier {
   if (!options.jwksUrl) {
     throw new Error('createJwtVerifier: informe jwksUrl (ex.: env ADAFLOW_JWKS_URL).');
   }
+  if (options.requireAuthorizedParty && options.authorizedParty === undefined) {
+    throw new Error('createJwtVerifier: requireAuthorizedParty exige authorizedParty.');
+  }
+  const parties =
+    options.authorizedParty === undefined ? null : [options.authorizedParty].flat().map((party) => toOrigin(party));
   const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
   const cooldownMs = options.refetchCooldownMs ?? DEFAULT_REFETCH_COOLDOWN_MS;
   const toleranceSec = options.clockToleranceSec ?? DEFAULT_CLOCK_TOLERANCE_SEC;
@@ -230,6 +261,14 @@ export function createJwtVerifier(options: JwtVerifierOptions): JwtVerifier {
       }
     }
 
+    const azp = str(claims.azp);
+    if (parties) {
+      const missing = claims.azp === undefined;
+      if (missing ? options.requireAuthorizedParty : !azp || !parties.includes(azp)) {
+        throw new AdaflowTokenError('invalid_authorized_party', 'Token emitido para outro aplicativo.');
+      }
+    }
+
     const sub = str(claims.sub);
     if (!sub) throw new AdaflowTokenError('malformed', 'Token sem sub.');
     const iat = epoch(claims.iat);
@@ -240,6 +279,7 @@ export function createJwtVerifier(options: JwtVerifierOptions): JwtVerifier {
       organizationId: str(claims.organizationId),
       role: str(claims.role),
       sessionId: str(claims.sessionId),
+      authorizedParty: azp,
       issuedAt: iat !== undefined ? new Date(iat * 1000) : undefined,
       expiresAt: new Date(exp * 1000),
       claims,

@@ -177,7 +177,7 @@ Passo a passo:
    `POST /v1/auth/partner/handoff/exchange`, `GET /v1/auth/token` e
    `POST /v1/auth/sign-out`, mantendo o header `Origin` do browser.
 
-   > **CORS para `*.adalink.app`** (**disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**). Hoje o
+   > **CORS para `*.adalink.app`** (**disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**). Hoje o
    > gateway libera `*.adalink.ai`, o `CORS_ORIGIN` e os domínios próprios
    > cadastrados das organizações; um app em `*.adalink.app` chamando essas rotas
    > direto do navegador falha no preflight, e por isso passa pelo proxy. Depois
@@ -216,7 +216,7 @@ Passo a passo:
 
 ### Para qual app o token foi emitido (claim `azp`)
 
-> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, e só depois que o ambiente ligar
+> **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, e só depois que o ambiente ligar
 > `JWT_AUTHORIZED_PARTY_ENABLED` no user-service (desligada por padrão, até o
 > gateway que reconhece a claim estar no ar). Até lá, nenhum JWT traz `azp`.
 
@@ -229,11 +229,12 @@ sessão `sso-app` (`GET /v1/auth/token`, passo 6) traz a claim OIDC **`azp`**
 exista e seja diferente da própria origem:
 
 ```ts
-const identity = await verifier.verify(token); // createJwtVerifier: assinatura, iss, exp
-const azp = identity.claims.azp; // o SDK ainda não confere o azp: leia do payload
-if (azp !== undefined && azp !== 'https://meuapp.adalink.app') {
-  throw new Error('Token emitido para outro aplicativo');
-}
+const verifier = createJwtVerifier({
+  jwksUrl: process.env.ADAFLOW_JWKS_URL!,
+  issuer: process.env.ADAFLOW_JWT_ISSUER,
+  authorizedParty: 'https://meuapp.adalink.app', // recusa azp de outro app; aceita sem azp
+});
+const identity = await verifier.verify(token); // identity.authorizedParty traz a origem
 ```
 
 - O pedido do código (`POST /v1/auth/partner/handoff`, feito pela página de
@@ -249,7 +250,7 @@ if (azp !== undefined && azp !== 'https://meuapp.adalink.app') {
 
 ### Aviso de saída e de troca de papel (webhook da organização)
 
-> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, inclusive o encerramento das sessões
+> **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, inclusive o encerramento das sessões
 > descrito no fim desta seção. Até lá, o app só descobre a saída no próximo login, e a sessão
 > `sso-app` de 7 dias segue renovando o JWT de quem saiu.
 
@@ -307,12 +308,21 @@ naquela organização acabou.
 | `X-Adalink-Event-Type` | tipo do evento |
 
 ```ts
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { AdaflowWebhookError, verifyWebhook } from '@adaflow/sdk'; // 0.10 ou mais novo
 
-function assinaturaValida(rawBody: Buffer, header: string, secret: string): boolean {
-  const esperado = Buffer.from(`sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`);
-  const recebido = Buffer.from(header ?? '');
-  return esperado.length === recebido.length && timingSafeEqual(esperado, recebido);
+export async function POST(request: Request) {
+  try {
+    const event = await verifyWebhook({
+      rawBody: await request.text(), // o corpo cru, antes de qualquer parse
+      signature: request.headers.get('x-adalink-signature'),
+      secret: process.env.ADAFLOW_WEBHOOK_SECRET!,
+    });
+    await registrarUmaVez(event.id, event); // índice único em event.id
+    return new Response(null, { status: 204 });
+  } catch (err) {
+    if (err instanceof AdaflowWebhookError) return new Response(null, { status: err.status });
+    throw err;
+  }
 }
 ```
 
@@ -456,7 +466,7 @@ funciona trocando apenas `baseURL` e API key. Documentação completa em
   - `assistant:<uuid>` — conversa com um **especialista** da organização
     (detalhado abaixo). `assistant:<slug>` (slug de especialista de
     plataforma ou `externalId` do especialista provisionado pelo app) é
-    **disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**.
+    **disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**.
 - **Billing e governança valem integralmente**: saldo de créditos,
   model-policy e allowlist por centro de custo; cada turno emite
   `usage.recorded` (`metadata.source: 'openai-compat'`). Consumo em
@@ -468,7 +478,7 @@ funciona trocando apenas `baseURL` e API key. Documentação completa em
 > Qualquer campo fora do contrato responde `400 unsupported_parameter` com o
 > nome do campo (antes era descartado em silêncio). Hoje `tools` e
 > `tool_choice` também respondem `400 unsupported_parameter`, e imagem por URL
-> `https` e PDF respondem `400`. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
+> `https` e PDF respondem `400`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
 > `tools`/`tool_choice`/`parallel_tool_calls` com modelo do catálogo, PDF como
 > parte `file` e imagem por URL `https://` (abaixo e na seção 3.4). Detalhes em
 > [OPENAI-COMPAT.md](./OPENAI-COMPAT.md).
@@ -493,7 +503,7 @@ const completion = await client.chat.completions.create({
 console.log(completion.choices[0].message.content);
 ```
 
-> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: os três recursos abaixo.
+> **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: os três recursos abaixo.
 
 **Imagem por URL.** Além de `data:` URL, `image_url.url` aceita `https://`
 público: a plataforma baixa a imagem com proteção contra SSRF (endereço interno,
@@ -560,7 +570,7 @@ inteligência do agente**:
 |---|---|---|
 | Onde o agente é definido | **No Adaflow** (prompt, modelo, bases, skills) — fonte única, reutilizado pelo Adaflow e por todos os apps integrados | No código do seu app (o prompt vai no `messages[]` de cada request) |
 | RAG (bases de conhecimento) | Sim, quando o especialista tem `ragEnabled` — as bases vinculadas são consultadas também por API (ver seção 3.2) | Não |
-| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não (mas, **disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, o app pode mandar as próprias ferramentas em `tools`, executadas por ele) |
+| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não (mas, **disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, o app pode mandar as próprias ferramentas em `tools`, executadas por ele) |
 | Memória / histórico | Sim — `chat_id` reidrata a conversa do especialista server-side | Stateless por natureza (o `chat_id` guarda histórico, mas sem contexto de especialista) |
 | Manutenção do prompt | Central, no Adaflow — ajustes valem para todos os apps sem deploy | Cada app mantém (e versiona) o próprio prompt |
 | Casos típicos | Assistente de vendas embutido no seu app, copiloto de suporte, qualquer agente que também atende usuários pelo Adaflow | Classificação, extração de campos, sumarização, tradução, moderação — transformações pontuais de texto |
@@ -606,7 +616,7 @@ especialista tem vale na resposta:
 > continua sem RAG.
 
 **Passo 1 — descobrir o especialista.** Hoje os especialistas não aparecem em
-`GET /v1/openai/models`; liste-os pela API da plataforma. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
+`GET /v1/openai/models`; liste-os pela API da plataforma. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
 `GET /v1/openai/models` lista, depois do catálogo, os especialistas que a
 credencial pode usar como `assistant:<uuid>` (com `name` e `description`), com a
 mesma visibilidade da conversa.
@@ -628,7 +638,7 @@ ter permissão de leitura de especialistas. Na prática, como o UUID muda
 raramente, configurar o `assistant:<uuid>` por variável de ambiente costuma
 bastar.
 
-Use o `id` (UUID) retornado como `assistant:<uuid>`. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
+Use o `id` (UUID) retornado como `assistant:<uuid>`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
 `model` aceita também `assistant:<slug>`, com o slug de um especialista de
 plataforma ou o `externalId` com que o app criou o especialista da pessoa
 (`PUT /v1/specialists/external/:externalId`), por exemplo
@@ -711,15 +721,15 @@ validado por schema**, de **imagem ou PDF como entrada** e, às vezes, de
 | Precisa de | Situação hoje no `/v1/openai` | O que fazer |
 |---|---|---|
 | JSON por schema (`response_format`, `generateObject`) | Suportado: `json_schema` é aplicado e validado; fora do formato, o turno falha com `structured_output_invalid` | Use `response_format` normalmente. Com stream, o JSON chega num chunk só no fim do turno. |
-| Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user`. URL `https://` pública: **disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)** (download no servidor com proteção contra SSRF) | Envie em base64; depois do deploy, pode mandar a URL `https://`. Modelo sem visão é trocado por um com visão. |
-| PDF na mensagem | Hoje `400`. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: parte `file` com `data:application/pdf;base64,...`, até 5 PDFs de 10 MB, no mesmo teto de 12 MB das imagens, com o texto passando pelo DLP | Até o deploy: extraia o texto no app, ou suba o PDF num repositório de conhecimento do especialista (seção 4) e use o RAG. Depois: mande o PDF na última mensagem `user`. |
-| `tools` definidas pelo app | Hoje `400 unsupported_parameter`. **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: `tools`/`tool_choice`/`parallel_tool_calls` só com modelo do catálogo, sem `chat_id`, AG-UI nem turno retomável; o app executa a ferramenta | Ferramenta que lê ou escreve dados do app, usada também no chat do Adaflow: exponha como servidor MCP de um especialista (seção 3.2): é o caminho do chat e dos agentes do Adaflow, usado por Elos, Rabisco e Equilibra. O servidor MCP precisa de URL pública (`streamable-http` ou `sse`); a ferramenta tem até 60 s; permissão negada volta como resultado `isError` com o motivo. Ferramenta que só faz sentido dentro do app, numa chamada a modelo do catálogo: `tools` depois do deploy. |
+| Imagem na mensagem | Suportado como `data:` URL (PNG, JPEG, WEBP, GIF; até 5 por mensagem, 5 MB cada, 12 MB no total), só na última mensagem `user`. URL `https://` pública: **disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)** (download no servidor com proteção contra SSRF) | Envie em base64; depois do deploy, pode mandar a URL `https://`. Modelo sem visão é trocado por um com visão. |
+| PDF na mensagem | **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: parte `file` com `data:application/pdf;base64,...`, até 5 PDFs de 10 MB, no mesmo teto de 12 MB das imagens, com o texto passando pelo DLP | Até o deploy: extraia o texto no app, ou suba o PDF num repositório de conhecimento do especialista (seção 4) e use o RAG. Depois: mande o PDF na última mensagem `user`. |
+| `tools` definidas pelo app | **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: `tools`/`tool_choice`/`parallel_tool_calls` só com modelo do catálogo, sem `chat_id`, AG-UI nem turno retomável; o app executa a ferramenta | Ferramenta que lê ou escreve dados do app, usada também no chat do Adaflow: exponha como servidor MCP de um especialista (seção 3.2): é o caminho do chat e dos agentes do Adaflow, usado por Elos, Rabisco e Equilibra. O servidor MCP precisa de URL pública (`streamable-http` ou `sse`); a ferramenta tem até 60 s; permissão negada volta como resultado `isError` com o motivo. Ferramenta que só faz sentido dentro do app, numa chamada a modelo do catálogo: `tools` depois do deploy. |
 
 **Aprovação humana e saída estruturada.** A pausa para aprovação de ferramenta
 só existe no stream AG-UI (`stream_options.event_format: "ag-ui"`). Hoje o
 AG-UI recusa `response_format`: separe a extração com `response_format` numa
 chamada e a conversa que age com ferramentas e aprovação em outra.
-**Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: o AG-UI aceita `response_format` junto com a
+**Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: o AG-UI aceita `response_format` junto com a
 aprovação. Ferramentas e pedidos de aprovação chegam ao vivo, o texto é retido
 e, no fim do turno (depois da aprovação), sai uma mensagem com o JSON inteiro
 seguida de `CUSTOM` `structured_output`; fora do formato, `RUN_ERROR` com
@@ -733,7 +743,7 @@ acaso" responde JSON não prova nada.
 
 ### 3.5 Ferramentas MCP do app: DLP e lista de ferramentas
 
-> **Disponível após o deploy de homolog do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**. Até lá, as regras DLP da organização
+> **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**. Até lá, as regras DLP da organização
 > não passam pelos argumentos nem pelo resultado das ferramentas MCP, e a lista
 > de ferramentas some do cache depois de 10 minutos sem uso.
 
@@ -793,12 +803,11 @@ revalidação ou de uma mudança no cadastro do servidor.
 Repositórios são bases de arquivos reutilizáveis que abastecem o RAG dos
 especialistas. O fluxo recorrente de um app integrado é: criar o repositório,
 subir os documentos do cliente e vinculá-lo a um especialista — a partir daí
-as conversas **no chat do Adaflow** com esse especialista respondem com base
-nesses documentos.
+as conversas com esse especialista, no chat do Adaflow e pela API, respondem com
+base nesses documentos.
 
-> ⚠️ As conversas feitas pelo seu app via `assistant:<uuid>` **ainda não
-> consultam** essas bases (seção 3.2). Subir e vincular documentos pela API
-> funciona; o que falta é o RAG na rota `/v1/openai`.
+> As conversas feitas pelo seu app via `assistant:<uuid>` consultam as mesmas
+> bases quando o especialista está com `ragEnabled` ligado (seção 3.2).
 
 Autenticação: **JWT do usuário** (as rotas de escrita exigem role `ADMIN` ou
 `CREATOR`, a permissão `knowledge.repositories.create` e a feature flag

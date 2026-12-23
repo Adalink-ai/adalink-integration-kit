@@ -110,8 +110,18 @@ describe('resolveSdkVersion', () => {
   const okFetch = (version: unknown) =>
     (async () => ({ ok: true, json: async () => ({ version }) })) as unknown as typeof fetch;
 
-  it('resolve a versão latest do registry como range ^', async () => {
-    await expect(resolveSdkVersion(okFetch('0.4.2'))).resolves.toBe('^0.4.2');
+  it('resolve a versão latest do registry como versão exata', async () => {
+    await expect(resolveSdkVersion(okFetch('0.10.3'))).resolves.toBe('0.10.3');
+    await expect(resolveSdkVersion(okFetch('1.0.0'))).resolves.toBe('1.0.0');
+  });
+
+  it('não aceita versão anterior à mínima do modelo nem fora do formato', async () => {
+    await expect(resolveSdkVersion(okFetch('0.9.9'))).resolves.toBe(SDK_FALLBACK_VERSION);
+    await expect(resolveSdkVersion(okFetch('^0.11.0'))).resolves.toBe(SDK_FALLBACK_VERSION);
+  });
+
+  it('o fallback também é exato', () => {
+    expect(SDK_FALLBACK_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it('cai no fallback quando o registry responde não-2xx', async () => {

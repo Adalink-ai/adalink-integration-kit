@@ -1,0 +1,42 @@
+/* Só o que o Astryx não tem: a assinatura do produto e a largura das telas. Cores e medidas vêm do tema. */
+.pagina { box-sizing: border-box; width: 100%; max-width: 1520px; margin-inline: auto; padding: var(--spacing-6); }
+.cabecalho { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--spacing-3) var(--spacing-6); }
+.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: var(--spacing-8); align-items: start; }
+
+.semana { overflow-x: auto; background: var(--color-background-surface); border-block: 1px solid var(--color-border-emphasized); }
+.semana-grade { position: relative; display: grid; grid-template-columns: 116px repeat(5, minmax(168px, 1fr)); min-width: 956px; }
+.semana-dia { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--spacing-2); padding: var(--spacing-2) var(--spacing-3); border-inline-start: 1px solid var(--color-border); }
+.semana-dia[data-hoje] { box-shadow: inset 0 -2px 0 var(--color-text-primary); }
+.semana-box { position: sticky; inset-inline-start: 0; z-index: 2; display: grid; align-content: center; padding-inline-end: var(--spacing-3); border-block-start: 1px solid var(--color-border); background: var(--color-background-surface); }
+.semana-faixa { grid-column: 2 / -1; position: relative; height: 92px; border-block-start: 1px solid var(--color-border); background-image: linear-gradient(90deg, var(--color-border) 1px, transparent 1px); background-size: 20% 100%; }
+.servico { position: absolute; inset-block: 8px; box-sizing: border-box; display: grid; align-content: center; gap: 2px; overflow: hidden; padding-inline: var(--spacing-3); border: 1px solid var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-surface); color: var(--color-text-primary); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-standard); }
+.servico:hover { background: var(--color-background-muted); }
+.servico:active { background: var(--color-track); }
+.servico:focus-visible { outline: 2px solid var(--focus-outline-color, var(--color-accent)); outline-offset: 2px; }
+.servico[data-situacao="andamento"] { border-color: transparent; background: var(--color-accent-muted); }
+.servico[data-situacao="atrasado"] { border-color: var(--color-error); }
+.alem-do-prazo { position: absolute; inset-block: 0; inset-inline-end: 0; display: grid; place-items: center; background: var(--color-error); color: var(--color-on-error); font-weight: 600; font-variant-numeric: tabular-nums; }
+.servico[data-situacao="peca"] { border-style: dashed; border-color: var(--color-warning); }
+.servico[data-situacao="pronto"] { border-color: transparent; background: var(--color-background-muted); }
+.servico span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.servico .placa { font-weight: 600; font-variant-numeric: tabular-nums; }
+.servico .resumo { font-size: var(--text-supporting-size); }
+.agora { position: absolute; inset-block: 0; z-index: 1; width: 2px; background: var(--color-text-primary); pointer-events: none; }
+
+.horas { display: grid; gap: 2px; width: 88px; text-align: end; }
+
+.numeros { display: flex; flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-6); margin: 0; }
+.numeros div { display: flex; align-items: baseline; gap: var(--spacing-2); }
+.numeros dt { order: 2; color: var(--color-text-secondary); }
+.numeros dd { margin: 0; font-size: var(--text-heading-2-size); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.figura { width: 220px; --hairline-plate: var(--color-background-surface); --hairline-hi: var(--color-text-primary); --hairline-edge: var(--color-text-secondary); --hairline-mid: var(--color-border-emphasized); --hairline-lo: var(--color-border); }
+
+.so-celular { display: none; }
+@media (max-width: 760px) {
+  .pagina { padding: var(--spacing-4); }
+  .duas-colunas { grid-template-columns: minmax(0, 1fr); }
+  .so-celular { display: block; }
+  .so-computador { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .servico { transition: none; } }

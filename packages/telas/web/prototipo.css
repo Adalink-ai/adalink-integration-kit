@@ -1,0 +1,10 @@
+html, body, #raiz { height: 100%; margin: 0; }
+.bancada { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; background: #d9dadb; color-scheme: light; }
+.bancada[data-modo="dark"] { background: #2b2c2e; }
+.bancada-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 12px; background: #1b1c1e; color: #f2f2f3; font: 13px/1.4 system-ui, sans-serif; }
+.bancada-barra label { display: flex; align-items: center; gap: 6px; color: #b9babd; }
+.bancada-barra select, .bancada-barra button { height: 30px; padding: 0 10px; border: 1px solid #4a4b4f; border-radius: 4px; background: #2b2c2f; color: #f2f2f3; font: inherit; }
+.bancada-barra button { cursor: pointer; }
+.bancada-barra :is(select, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.bancada-quadro { width: 100%; height: 100%; border: 0; background: #fff; }
+.bancada-quadro.celular { width: 390px; height: min(844px, 100%); margin: auto; }

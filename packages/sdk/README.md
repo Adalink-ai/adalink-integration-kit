@@ -76,7 +76,8 @@ await client.agents.list({ limit: 20 }, { signal, timeoutMs: 5_000 });
 - O prazo vale até os headers chegarem. Em stream, o corpo segue enquanto durar
   e só o `signal` do chamador o interrompe.
 - O retry só vale para **GET**, em erro de rede e 502/503/504 (respeita
-  `Retry-After`). 401 nunca é repetido: quem renova é a credencial.
+  `Retry-After`), e para as chamadas de `client.media` que podem se repetir sem
+  gerar de novo. 401 nunca é repetido: quem renova é a credencial.
 
 ## SSO handoff (browser)
 
@@ -398,6 +399,60 @@ const { recipients } = await servidor.app.notify({
 
 Regras, limites e erros na seção 6 do
 [guia](../../docs/INTEGRATED-APPS-GUIDE.md#6-recursos-novos-da-plataforma-para-apps).
+
+## Imagem e vídeo
+
+> Depende da plataforma: as rotas e o escopo `media:own-app` ainda não estão em
+> homologação nem em produção, e a flag `creative-studio.integrated-apps` nasce
+> desligada em cada organização.
+
+Só no servidor do app, com o `jwt` da pessoa (sessão `sso-app`). App token é
+recusado (`user_session_required`), e no navegador nada funciona (`server_only`).
+
+```ts
+const client = new AdaflowClient({ jwt });
+
+const { uploadId } = await client.media.uploadReference({
+  fileName: 'vista.png',
+  contentType: 'image/png',
+  data: bytes, // PNG, JPEG ou WebP, até 10 MB
+});
+
+const { id } = await client.media.createImage({
+  idempotencyKey: pedido.chave, // gravada com o pedido, antes de chamar
+  prompt: 'Fachada de concreto aparente ao entardecer',
+  referenceImages: [{ uploadId }],
+  referenceMode: 'preserve',
+  externalId: 'obra-123/vista-frontal',
+});
+
+const pronta = await client.media.waitFor(id, { signal });
+if (pronta.status === 'completed') {
+  const { data, contentType } = await client.media.download(id); // guarde no app: a URL vale 1 h
+} else {
+  mostrar(pronta.error?.message);
+}
+```
+
+- **O resultado é ilustração.** Mostre-o rotulado como feito por IA e peça
+  conferência humana. Nunca o use como medição nem como prova, nem com
+  `referenceMode: 'preserve'`.
+- **`idempotencyKey` é obrigatória** e o SDK nunca cria uma. Ao tentar o mesmo
+  pedido de novo, repita a chave: é o que impede gerar e cobrar duas vezes.
+  Depois de `failed`, geração nova pede chave nova.
+- O SDK repete sozinho em 429, 503 e falha de rede, com a mesma chave. Se o
+  `Retry-After` passar de 5 s, o erro volta com `retryAfterMs`.
+- `waitFor` devolve qualquer situação final sem lançar. Desistir da espera não
+  cancela: use `cancel`. Em função serverless, grave o `id` e consulte com `get`.
+- `err.isScopeError`: a pessoa entrou antes de o escopo existir e precisa sair e
+  entrar de novo no app. Renovar o JWT não resolve.
+- Recusa da plataforma é `AdaflowApiError`; falha vista pelo SDK (prazo, tipo,
+  tamanho, resposta fora do contrato) é `AdaflowMediaError`.
+- Também: `createVideo` (até 8 s, com quadro inicial e final), `capabilities`,
+  `list` (por cursor) e `presignUpload`/`confirmUpload` separados.
+
+Campos, limites e erros na seção 6.6 do
+[guia](../../docs/INTEGRATED-APPS-GUIDE.md#66-imagem-e-vídeo).
 
 ## Governança / Trilha de Auditoria
 

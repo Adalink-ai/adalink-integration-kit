@@ -316,7 +316,9 @@ plataforma, que é o mais novo.
   - Regras decidem; a IA sugere, extrai e explica.
   - Resultado de IA tem origem, confiança e limitação, e não altera decisão crítica (aprovação, valor, medição,
     score) sem revisão humana.
-- **Verificar:** como o prompt monta conteúdo externo; onde a saída da IA grava estado.
+  - Imagem e vídeo gerados são ilustração: aparecem com rótulo visível de feitos por IA e nunca servem de medição
+    nem de prova.
+- **Verificar:** como o prompt monta conteúdo externo; onde a saída da IA grava estado; se a mídia gerada tem rótulo.
 - **Corrigir:** cercar entradas e pôr uma etapa de revisão humana antes de gravar efeito.
 
 ### IA-05 · Custo e desligamento · O

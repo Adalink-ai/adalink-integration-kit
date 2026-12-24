@@ -969,7 +969,7 @@ e afins.
 
 > **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.**
 > Em produção, até lá, essas rotas não existem ou recusam os campos novos. O `@adaflow/sdk` 0.11
-> tem método para todas (tabela abaixo): use-o no servidor do app, com a credencial indicada em cada uma.
+> tem método para todas, menos a de mídia, que chega na versão seguinte (tabela abaixo): use-o no servidor do app, com a credencial indicada em cada uma.
 
 | Preciso de | Use | Método do SDK | Credencial | Escopo |
 |---|---|---|---|---|
@@ -979,6 +979,7 @@ e afins.
 | Avisar uma pessoa pelo sino e por e-mail, inclusive de madrugada | `POST /v1/app-notifications` (6.3) | `app.notify` | app token | `notifications:send` |
 | Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | `governance.track`, com `actorType: "system"` | sessão `sso-app` ou app token | `audit.ingest` |
 | Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | `app.current` | sessão `sso-app` | `apps:current` |
+| Gerar imagem ou vídeo (**ainda fora da homolog**) | `/v1/integrated-apps/media` (6.6) | `media.*` | sessão `sso-app` | `media:own-app` |
 
 Quem já estava logado antes de um escopo existir recebe `403 SCOPE_REQUIRED`: a pessoa precisa entrar
 de novo.
@@ -1213,6 +1214,58 @@ com a sessão `sso-app` da pessoa e sem parâmetro nenhum:
   `409 INTEGRATED_APP_ORIGIN_UNKNOWN` (sessão sem origem, refaça o login) e `503`
   (`INTEGRATED_APP_CHECK_UNAVAILABLE` ou `AUTHZ_UNAVAILABLE`, tente de novo; nunca
   leia um 503 como "não habilitado").
+
+### 6.6 Imagem e vídeo
+
+> **Ainda não disponível.** As rotas dependem de uma PR da plataforma e não estão em homologação nem
+> em produção. Depois dela, cada organização ainda precisa do módulo `module.creative-studio` e das flags
+> `creative-studio.integrated-apps` (nasce **desligada**) e `creative-studio.image` ou
+> `creative-studio.video`. O ambiente precisa de `JWT_AUTHORIZED_PARTY_ENABLED` ligada.
+
+A geração roda na plataforma, com os créditos, o DLP e as permissões da organização. O app chama do
+servidor, com a sessão `sso-app` da pessoa; app token não vale. Use `client.media` do `@adaflow/sdk`
+([exemplo](../packages/sdk/README.md#imagem-e-vídeo)).
+
+> **Mídia gerada é ilustração.** Mostre-a sempre com rótulo visível de que foi feita por IA e peça
+> conferência humana. Nunca a use como medição, laudo ou prova: mesmo com `referenceMode: "preserve"`, a
+> fidelidade à referência é de melhor esforço (`geometryFidelity: "best_effort"`).
+
+| Rota em `/v1/integrated-apps/media` | Método do SDK | Permissão da pessoa |
+|---|---|---|
+| `GET /capabilities` | `capabilities` | `creative-studio.models.read` |
+| `POST /uploads/presign` e `/uploads/:id/confirm` | `uploadReference` (ou `presignUpload` e `confirmUpload`) | `creative-studio.generations.create` |
+| `POST /images` | `createImage` | `creative-studio.generations.create` |
+| `POST /videos` | `createVideo` | `creative-studio.generations.create` |
+| `GET /generations/:id` | `get`, `waitFor`, `download` | `creative-studio.generations.read.own` ou `.any` |
+| `GET /generations` | `list` | `creative-studio.generations.read.own` ou `.any` |
+| `POST /generations/:id/cancel` | `cancel` | `creative-studio.generations.create` |
+
+- **Referência**: PNG, JPEG ou WebP de até 10 MB, enviada pelo servidor do app, ou uma imagem que o próprio
+  app já gerou (`generationId`). URL não é aceita.
+- **Imagem**: prompt de até 4000 caracteres e até 4 referências. **Vídeo**: 4, 6 ou 8 s, com quadro inicial
+  e final opcionais. Para mais de 8 s, gere trechos usando o quadro final de um como inicial do próximo.
+- **`Idempotency-Key`** obrigatória ao criar (8 a 200 caracteres, `A-Z a-z 0-9 . _ : -`). A mesma chave com
+  o mesmo corpo devolve a mesma geração; com outro corpo, `409`.
+- **Assíncrono, sem webhook**: criar responde `202`. Consulte a cada 3 s (imagem) ou 10 s (vídeo), com
+  espera crescente. Passados 30 minutos, a plataforma encerra como `GENERATION_TIMEOUT`.
+- **Situações finais**: `completed`, `failed`, `rejected` (moderação), `insufficient_credits` e `canceled`.
+  Só `completed` pode ser cobrada.
+- **Resultado**: `output.url` vale 1 hora e dá acesso ao arquivo. Copie-o para o armazenamento do app e não
+  registre a URL em log.
+
+| Erro | O que fazer |
+|---|---|
+| `402 INSUFFICIENT_CREDITS` | Avisar que a organização está sem créditos; nada foi criado |
+| `403 SCOPE_REQUIRED` | Sessão aberta antes do escopo: a pessoa sai e entra de novo |
+| `403 INTEGRATED_APP_IDENTITY_REQUIRED` | Token sem `azp`, ou que não é da sessão `sso-app` |
+| `403 MODULE_NOT_ENABLED`, ou `403` sem código | Módulo ou flag desligados, ou pessoa sem permissão |
+| `403 DLP_BLOCKED` | O prompt foi barrado pela política de dados |
+| `404 MEDIA_GENERATION_NOT_FOUND`, `MEDIA_UPLOAD_NOT_FOUND` | Não existe, ou é de outro app, organização ou pessoa |
+| `409 IDEMPOTENCY_KEY_CONFLICT` | Usar chave nova para outro conteúdo |
+| `409 GENERATION_NOT_CANCELABLE` | Já terminou, ou é imagem em geração |
+| `422 REFERENCE_INVALID`, `UNSUPPORTED_PARAMETER`, `MODEL_NOT_AVAILABLE`, `MEDIA_UPLOAD_INVALID` | Corrigir o pedido (`field` diz o campo) com base em `capabilities` |
+| `429 TOO_MANY_ACTIVE_GENERATIONS` | Passou de 5 ativas por pessoa ou 10 por app: esperar e repetir com a mesma chave |
+| `503` | Repetir com a mesma chave |
 
 ## 7. Referências
 

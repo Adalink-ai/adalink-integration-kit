@@ -48,6 +48,18 @@ describe('media.capabilities', () => {
   });
 });
 
+describe('valor ausente', () => {
+  it('modelo padrão, resolução e externalId vazios viram null', async () => {
+    const models = capabilities.video.models.map((m) => ({ ...m, defaultResolution: null, resolutions: [] }));
+    const body = { ...capabilities, video: { enabled: true, defaultModel: '', models } };
+    const { media } = setup([json(body), json(generation({ externalId: '' }))]);
+    const { video: read } = await media.capabilities();
+    expect(read.defaultModel).toBeNull();
+    expect(read.models[0]?.defaultResolution).toBeNull();
+    await expect(media.get(GENERATION_ID)).resolves.toMatchObject({ externalId: null });
+  });
+});
+
 describe('media.createImage e media.createVideo', () => {
   it('manda a chave no cabeçalho e só os campos do contrato no corpo', async () => {
     const { media, calls } = setup([json(generation(), 202)]);

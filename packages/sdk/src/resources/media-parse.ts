@@ -41,6 +41,8 @@ const nullable =
   <T>(read: Reader<T>): Reader<T | null> =>
   (value, path) =>
     value === null || value === undefined ? null : read(value, path);
+/** Texto que a plataforma manda vazio quando não há valor. */
+const optionalText: Reader<string | null> = (value, path) => (value === '' ? null : nullable(string)(value, path));
 const list =
   <T>(read: Reader<T>): Reader<T[]> =>
   (value, path) =>
@@ -81,7 +83,7 @@ const readError = fields<MediaGenerationError>({
 const readBase = fields<Omit<MediaGeneration, 'type' | 'parameters'>>({
   id: string,
   status: oneOf(STATUSES),
-  externalId: nullable(string),
+  externalId: optionalText,
   model: string,
   output: nullable(readOutput),
   error: nullable(readError),
@@ -143,7 +145,7 @@ export const parseCapabilities = (value: unknown): MediaCapabilities =>
   fields<MediaCapabilities>({
     image: fields<MediaCapabilities['image']>({
       enabled: boolean,
-      defaultModel: nullable(string),
+      defaultModel: optionalText,
       models: list(
         fields<MediaCapabilities['image']['models'][number]>({
           id: string,
@@ -158,7 +160,7 @@ export const parseCapabilities = (value: unknown): MediaCapabilities =>
     }),
     video: fields<MediaCapabilities['video']>({
       enabled: boolean,
-      defaultModel: nullable(string),
+      defaultModel: optionalText,
       models: list(
         fields<MediaCapabilities['video']['models'][number]>({
           id: string,
@@ -167,7 +169,7 @@ export const parseCapabilities = (value: unknown): MediaCapabilities =>
           durationsSeconds: list(number),
           defaultDurationSeconds: number,
           resolutions: list(string),
-          defaultResolution: string,
+          defaultResolution: optionalText,
           startFrame: boolean,
           endFrame: boolean,
           maxReferenceImages: number,

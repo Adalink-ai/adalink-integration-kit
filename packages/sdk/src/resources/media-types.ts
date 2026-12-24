@@ -181,7 +181,8 @@ export interface MediaVideoModel {
   durationsSeconds: number[];
   defaultDurationSeconds: number;
   resolutions: string[];
-  defaultResolution: string;
+  /** `null` em modelo sem escolha de resolução. */
+  defaultResolution: string | null;
   startFrame: boolean;
   endFrame: boolean;
   maxReferenceImages: number;

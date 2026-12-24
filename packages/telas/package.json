@@ -1,6 +1,6 @@
 {
   "name": "@adaflow/telas",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Protótipo de telas e design system de um app Adaflow com Astryx e Hairline, conferidos pelas regras da Hallmark e do Unslop",
   "repository": {
     "type": "git",

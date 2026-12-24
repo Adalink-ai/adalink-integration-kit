@@ -10,13 +10,16 @@ export class AdaflowApiError extends Error {
   readonly code?: string;
   /** Corpo bruto da resposta, para diagnóstico. */
   readonly body?: unknown;
+  /** Espera pedida pela plataforma (`Retry-After`), em ms. */
+  readonly retryAfterMs?: number;
 
-  constructor(message: string, status: number, code?: string, body?: unknown) {
+  constructor(message: string, status: number, code?: string, body?: unknown, retryAfterMs?: number) {
     super(message);
     this.name = 'AdaflowApiError';
     this.status = status;
     this.code = code;
     this.body = body;
+    this.retryAfterMs = retryAfterMs;
   }
 
   /** Credencial inválida/expirada — com JWT, refaça o SSO handoff. */
@@ -38,6 +41,14 @@ export class AdaflowApiError extends Error {
   get isPermissionError(): boolean {
     return this.status === 403;
   }
+
+  /**
+   * A sessão não tem o escopo da rota. Quem entrou antes de o escopo existir
+   * precisa entrar de novo no app: renovar o JWT não basta.
+   */
+  get isScopeError(): boolean {
+    return this.status === 403 && this.code === 'SCOPE_REQUIRED';
+  }
 }
 
 interface OpenAiEnvelope {
@@ -48,6 +59,17 @@ interface GatewayEnvelope {
   message?: string | string[];
   error?: string;
   code?: string;
+  /** Alguns 403 do gateway (módulo desligado, DLP) trazem o código aqui. */
+  errorCode?: string;
+}
+
+/** `Retry-After` em ms, nos dois formatos do HTTP: segundos ou data. */
+export function parseRetryAfterMs(res: Response): number | undefined {
+  const raw = res.headers.get('retry-after')?.trim();
+  if (!raw) return undefined;
+  const seconds = Number(raw);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(raw) - Date.now();
+  return ms > 0 ? ms : undefined;
 }
 
 /** Constrói um AdaflowApiError a partir de uma Response não-2xx. */
@@ -64,10 +86,10 @@ export async function errorFromResponse(res: Response): Promise<AdaflowApiError>
       code = openai.error.code;
     } else if (gateway.message) {
       message = Array.isArray(gateway.message) ? gateway.message.join('; ') : gateway.message;
-      code = gateway.code ?? gateway.error;
+      code = gateway.code ?? gateway.errorCode ?? gateway.error;
     }
   } catch {
     // corpo não-JSON (ex.: HTML de proxy) — mantém o fallback HTTP <status>
   }
-  return new AdaflowApiError(message, res.status, code, body);
+  return new AdaflowApiError(message, res.status, code, body, parseRetryAfterMs(res));
 }

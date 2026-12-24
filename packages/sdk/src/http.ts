@@ -1,4 +1,4 @@
-import { errorFromResponse } from './errors.js';
+import { errorFromResponse, parseRetryAfterMs } from './errors.js';
 import { computeBackoffMs } from './tracker-core.js';
 
 /** Fornecedor de token: valor fixo ou função (sincrona/assíncrona) para renovação. */
@@ -93,7 +93,10 @@ export function resolveEnvAppToken(): string | undefined {
 }
 
 async function resolveToken(provider: TokenProvider): Promise<string> {
-  return typeof provider === 'function' ? provider() : provider;
+  const token = await (typeof provider === 'function' ? provider() : provider);
+  // O fetch recusa a quebra de linha repetindo o valor na mensagem: o token iria para o log.
+  if (/[\r\n\0]/.test(token.trim())) throw new Error('Credencial inválida: contém quebra de linha.');
+  return token;
 }
 
 export interface RequestOptions extends CallOptions {
@@ -103,6 +106,11 @@ export interface RequestOptions extends CallOptions {
   headers?: Record<string, string>;
   /** Aceita text/event-stream e retorna a Response sem consumir o body. */
   stream?: boolean;
+  /**
+   * Status que podem ser repetidos nesta chamada, além de erro de rede. Num POST,
+   * informe só quando repetir não duplica efeito (ex.: com `Idempotency-Key`).
+   */
+  retryStatuses?: ReadonlySet<number>;
   /** Request sobrevive ao unload da página (flush final do tracker no browser). */
   keepalive?: boolean;
 }
@@ -126,7 +134,7 @@ export function buildUrl(
   return `${baseUrl}${path}${search ? `?${search}` : ''}`;
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
     const timer = setTimeout(() => {
@@ -139,11 +147,6 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
-}
-
-function retryAfterSec(res: Response): number | undefined {
-  const raw = Number(res.headers.get('retry-after'));
-  return Number.isFinite(raw) && raw > 0 ? raw : undefined;
 }
 
 /** Transporte HTTP interno do SDK — resolve credencial, monta URL e trata erros. */
@@ -179,6 +182,12 @@ export class HttpTransport {
     return (this.options.authFetch ?? this.options.fetch ?? fetch).bind(globalThis);
   }
 
+  /** Que credencial este transporte envia. Com `authFetch`, só o host sabe. */
+  get credential(): 'jwt' | 'appToken' | 'authFetch' {
+    if (this.options.authFetch) return 'authFetch';
+    return this.options.jwt ? 'jwt' : 'appToken';
+  }
+
   /**
    * Header de auth: JWT preferido; app token via x-ada-token como fallback.
    * Vazio com `authFetch`, que injeta a credencial por conta própria.
@@ -194,7 +203,9 @@ export class HttpTransport {
   async request(path: string, opts: RequestOptions = {}): Promise<Response> {
     const method = (opts.method ?? 'GET').toUpperCase();
     const retry = this.options.retry;
-    const retries = method === 'GET' && retry !== false ? (retry?.retries ?? DEFAULT_RETRIES) : 0;
+    const repeatable = method === 'GET' || opts.retryStatuses !== undefined;
+    const retries = repeatable && retry !== false ? (retry?.retries ?? DEFAULT_RETRIES) : 0;
+    const retryStatuses = opts.retryStatuses ?? RETRYABLE_STATUS;
     const baseMs = (retry || undefined)?.baseMs ?? DEFAULT_RETRY_BASE_MS;
 
     for (let attempt = 0; ; attempt++) {
@@ -211,10 +222,14 @@ export class HttpTransport {
       }
 
       if (res.ok) return res;
-      if (attempt < retries && RETRYABLE_STATUS.has(res.status)) {
+      const retryAfterMs = parseRetryAfterMs(res);
+      // Com `retryStatuses`, prazo acima do teto vira erro: repetir antes dele seria desrespeitá-lo.
+      const waitable = opts.retryStatuses === undefined || (retryAfterMs ?? 0) <= RETRY_CAP_MS;
+      if (attempt < retries && retryStatuses.has(res.status) && waitable) {
         await res.body?.cancel().catch(() => undefined);
+        const retryAfterSec = retryAfterMs === undefined ? undefined : retryAfterMs / 1000;
         await sleep(
-          computeBackoffMs(attempt, retryAfterSec(res), { baseMs, capMs: RETRY_CAP_MS }),
+          computeBackoffMs(attempt, retryAfterSec, { baseMs, capMs: RETRY_CAP_MS }),
           opts.signal,
         );
         continue;

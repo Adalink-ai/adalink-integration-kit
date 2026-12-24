@@ -5,6 +5,7 @@ import { BillingResource } from './resources/billing.js';
 import { ChatResource } from './resources/chat.js';
 import { DocumentsResource } from './resources/documents.js';
 import { GovernanceResource } from './resources/governance.js';
+import { MediaResource } from './resources/media.js';
 import { RepositoriesResource } from './resources/repositories.js';
 import { SpecialistsResource } from './resources/specialists.js';
 import { TelemetryResource } from './resources/telemetry.js';
@@ -134,6 +135,45 @@ export type {
   UploadDocumentFileParams,
   WaitForDocumentOptions,
 } from './resources/documents.js';
+export { isMediaFinished, MAX_MEDIA_REFERENCE_BYTES } from './resources/media.js';
+export { AdaflowMediaError } from './resources/media-types.js';
+export type {
+  AdaflowMediaErrorCode,
+  CreatedMedia,
+  CreateImageParams,
+  CreateVideoParams,
+  DownloadedMedia,
+  DownloadMediaOptions,
+  FinishedMediaGeneration,
+  ListMediaQuery,
+  MediaApiErrorCode,
+  MediaCapabilities,
+  MediaFinalStatus,
+  MediaGeneration,
+  MediaGenerationError,
+  MediaGenerationErrorCode,
+  MediaImageAspectRatio,
+  MediaImageGeneration,
+  MediaImageModel,
+  MediaOutput,
+  MediaPage,
+  MediaPendingStatus,
+  MediaReference,
+  MediaReferenceContentType,
+  MediaReferenceMode,
+  MediaStatus,
+  MediaType,
+  MediaUpload,
+  MediaVideoAspectRatio,
+  MediaVideoDuration,
+  MediaVideoGeneration,
+  MediaVideoModel,
+  MediaVideoResolution,
+  PresignedMediaUpload,
+  PresignMediaUploadParams,
+  UploadMediaReferenceParams,
+  WaitForMediaOptions,
+} from './resources/media-types.js';
 export type {
   CreateRepositoryParams,
   Repository,
@@ -173,6 +213,8 @@ export class AdaflowClient {
   readonly telemetry: TelemetryResource;
   /** O próprio app na plataforma: situação, especialista e avisos. */
   readonly app: AppResource;
+  /** Imagem e vídeo gerados pela Adaflow. Só no servidor, com a sessão da pessoa. */
+  readonly media: MediaResource;
 
   constructor(options: AdaflowClientOptions = {}) {
     const http = new HttpTransport(options);
@@ -187,5 +229,6 @@ export class AdaflowClient {
     this.governance = new GovernanceResource(http);
     this.telemetry = new TelemetryResource(http);
     this.app = new AppResource(http);
+    this.media = new MediaResource(http, fetchImpl, options.retry !== false);
   }
 }

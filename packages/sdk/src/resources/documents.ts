@@ -183,6 +183,40 @@ export interface DocumentMediaContent {
   frames: { hasFrames: boolean; count: number; items: MediaFrame[] };
 }
 
+export interface DocumentTextQuery {
+  /** Posição do primeiro item; começa em 1. */
+  from?: number;
+  /** Caractere inicial dentro do item `from`. */
+  offset?: number;
+  /** 1 a 50. Default: 20. */
+  limit?: number;
+}
+
+export interface DocumentTextPage {
+  position: number;
+  /** Número real da página ou do slide; `null` se o formato não guarda página. */
+  pageNumber: number | null;
+  /** Nome da aba, em planilha. */
+  label: string | null;
+  text: string;
+  offset: number;
+  /** O item continua na próxima chamada. */
+  truncated: boolean;
+}
+
+export interface DocumentText {
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  /** Em `OCR` e `MULTIMODAL` o texto foi reconhecido da imagem e pode divergir. */
+  extractionMethod: ExtractionMethod | null;
+  pageSource: 'page' | 'slide' | 'sheet' | 'none';
+  /** Itens com texto. Página que a extração não leu não entra na conta. */
+  total: number;
+  pages: DocumentTextPage[];
+  next: { from: number; offset: number } | null;
+}
+
 export interface WaitForDocumentOptions extends CallOptions {
   /** Intervalo entre consultas, em ms. Default: 2000. */
   intervalMs?: number;
@@ -342,6 +376,35 @@ export class DocumentsResource {
     const res = await this.http.request(`${BASE}/${id}/thumbnail`, options);
     if (res.status === 204) return null;
     return (await res.json()) as DocumentThumbnail;
+  }
+
+  /**
+   * Texto extraído, por página, para conferir a citação que a IA fez. Para a
+   * página N, peça `{ from: N, limit: 1 }` e compare `pageNumber` com N.
+   */
+  async text(id: string, query: DocumentTextQuery = {}, options?: CallOptions): Promise<DocumentText> {
+    return this.http.requestJson<DocumentText>(`${BASE}/${id}/text`, {
+      ...options,
+      query: { from: query.from, offset: query.offset, limit: query.limit },
+    });
+  }
+
+  /** O texto inteiro, já com as páginas cortadas pela plataforma emendadas. */
+  async allText(id: string, options?: CallOptions): Promise<DocumentText> {
+    const result = await this.text(id, { limit: 50 }, options);
+    const pages = [...result.pages];
+    let next = result.next;
+    while (next) {
+      const part: DocumentText = await this.text(id, { ...next, limit: 50 }, options);
+      for (const page of part.pages) {
+        const last = pages.at(-1);
+        if (last?.truncated && last.position === page.position) {
+          pages[pages.length - 1] = { ...last, text: last.text + page.text, truncated: page.truncated };
+        } else pages.push(page);
+      }
+      next = part.next;
+    }
+    return { ...result, pages, next: null };
   }
 
   /** Imagens das páginas renderizadas (PDF, Office), com URL assinada. */

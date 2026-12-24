@@ -1,5 +1,6 @@
 import { HttpTransport, type AdaflowClientOptions } from './http.js';
 import { AgentsResource } from './resources/agents.js';
+import { AppResource } from './resources/app.js';
 import { BillingResource } from './resources/billing.js';
 import { ChatResource } from './resources/chat.js';
 import { DocumentsResource } from './resources/documents.js';
@@ -68,7 +69,7 @@ export type {
   TrackResult,
 } from './resources/governance.js';
 export type { PageView } from './resources/telemetry.js';
-export { ChatObjectError, imagePart, pdfPart } from './resources/chat.js';
+export { ChatObjectError, documentPart, imagePart, pdfPart } from './resources/chat.js';
 export type {
   ChatAssistantMessage,
   ChatCompletion,
@@ -100,6 +101,15 @@ export type {
   AgentExecution,
   Paginated,
 } from './resources/agents.js';
+export type {
+  CurrentApp,
+  NotificationChannel,
+  NotifiedRecipient,
+  NotifyParams,
+  NotifyResult,
+  SyncedSpecialist,
+  SyncSpecialistParams,
+} from './resources/app.js';
 export type { Specialist } from './resources/specialists.js';
 export { isDocumentSettled, MAX_DOCUMENT_UPLOAD_BYTES } from './resources/documents.js';
 export type {
@@ -107,6 +117,9 @@ export type {
   ConfirmDocumentParams,
   DocumentMediaContent,
   DocumentPageImage,
+  DocumentText,
+  DocumentTextPage,
+  DocumentTextQuery,
   DocumentThumbnail,
   ExtractionMethod,
   ExtractionStatus,
@@ -158,6 +171,8 @@ export class AdaflowClient {
   readonly billing: BillingResource;
   readonly governance: GovernanceResource;
   readonly telemetry: TelemetryResource;
+  /** O próprio app na plataforma: situação, especialista e avisos. */
+  readonly app: AppResource;
 
   constructor(options: AdaflowClientOptions = {}) {
     const http = new HttpTransport(options);
@@ -171,5 +186,6 @@ export class AdaflowClient {
     this.billing = new BillingResource(http);
     this.governance = new GovernanceResource(http);
     this.telemetry = new TelemetryResource(http);
+    this.app = new AppResource(http);
   }
 }

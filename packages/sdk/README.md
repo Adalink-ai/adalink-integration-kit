@@ -365,9 +365,39 @@ await client.documents.delete(doc.id); // definitivo
 - `skipIndexing: true` guarda o arquivo só como anexo.
 - Também: `presign`/`confirm` separados, `importFromProvider` (Drive, OneDrive),
   `reprocess`, `reindex` e `pages` (imagens das páginas).
+- Para a IA ler um documento que já está na plataforma, mande `documentPart(doc.id)`
+  no chat. Para conferir a citação dela, `documents.text(id, { from: 3, limit: 1 })`
+  traz a página 3, e `documents.allText(id)`, o texto inteiro.
 - Permissões: leitura `knowledge.documents.read.*`, upload
   `knowledge.documents.upload` (flag `knowledge.creation`), exclusão
   `knowledge.documents.delete.*`. Upload num espaço pede papel EDITOR ou acima.
+
+## O próprio app na plataforma
+
+Só no servidor do app. `current` e `syncSpecialist` usam a sessão `sso-app` da
+pessoa; `notify`, um app token com o escopo `notifications:send`.
+
+```ts
+const { enabled, canAdminister } = await client.app.current();
+
+// Instruções versionadas no repositório; sem mudança, nada é gravado.
+await client.app.syncSpecialist('redator', {
+  name: 'Redator',
+  description: 'Escreve propostas',
+  instructions,
+  tools: [], // só o que o app usa: cada ferramenta é cobrada em toda chamada
+});
+
+const { recipients } = await servidor.app.notify({
+  recipients: [userId],
+  subject: 'Contrato vence em 7 dias',
+  text: 'O contrato de aluguel vence em 29/12.',
+  idempotencyKey: `vencimento:${itemId}:7`, // do fato avisado, nunca aleatória
+});
+```
+
+Regras, limites e erros na seção 6 do
+[guia](../../docs/INTEGRATED-APPS-GUIDE.md#6-recursos-novos-da-plataforma-para-apps).
 
 ## Governança / Trilha de Auditoria
 

@@ -16,7 +16,10 @@ export interface ChatImagePart {
 /** PDF em `data:application/pdf;base64,...`. */
 export interface ChatFilePart {
   type: 'file';
-  file: { filename?: string; file_data: string };
+  /** Os bytes, ou o id de um documento que já está na plataforma. */
+  file:
+    | { filename?: string; file_data: string; file_id?: never }
+    | { file_id: string; filename?: never; file_data?: never };
 }
 
 export type ChatContentPart = ChatTextPart | ChatImagePart | ChatFilePart;
@@ -213,6 +216,11 @@ export function pdfPart(data: Uint8Array | ArrayBuffer, filename?: string): Chat
     type: 'file',
     file: { ...(filename ? { filename } : {}), file_data: `data:application/pdf;base64,${toBase64(data)}` },
   };
+}
+
+/** Documento já enviado à plataforma, sem reenviar os bytes. Pede o escopo `knowledge`. */
+export function documentPart(documentId: string): ChatFilePart {
+  return { type: 'file', file: { file_id: documentId } };
 }
 
 /** Parte de imagem a partir dos bytes (`contentType`, ex.: `image/png`) ou de uma URL `https://`. */

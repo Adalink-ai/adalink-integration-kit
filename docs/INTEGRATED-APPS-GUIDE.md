@@ -968,17 +968,17 @@ e afins.
 ## 6. Recursos novos da plataforma para apps
 
 > **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.**
-> Em produção, até lá, essas rotas não existem ou recusam os campos novos. O `@adaflow/sdk` ainda não
-> tem método próprio para elas: chame a rota pelo servidor do app, com a credencial indicada em cada uma.
+> Em produção, até lá, essas rotas não existem ou recusam os campos novos. O `@adaflow/sdk` 0.11
+> tem método para todas (tabela abaixo): use-o no servidor do app, com a credencial indicada em cada uma.
 
-| Preciso de | Use | Credencial | Escopo |
-|---|---|---|---|
-| Manter as instruções do especialista no repositório do app | `PUT /v1/integrated-apps/specialists/:key` (6.1) | sessão `sso-app` | `specialists:own-app` |
-| Mandar à IA um PDF que já está na plataforma | `file_id` no chat (6.2) | sessão `sso-app` | `chat` e `knowledge` |
-| Conferir em que página está um trecho citado | `GET /v1/documents/:id/text` (6.2) | sessão `sso-app` | `knowledge` |
-| Avisar uma pessoa pelo sino e por e-mail, inclusive de madrugada | `POST /v1/app-notifications` (6.3) | app token | `notifications:send` |
-| Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | sessão `sso-app` ou app token | `audit.ingest` |
-| Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | sessão `sso-app` | `apps:current` |
+| Preciso de | Use | Método do SDK | Credencial | Escopo |
+|---|---|---|---|---|
+| Manter as instruções do especialista no repositório do app | `PUT /v1/integrated-apps/specialists/:key` (6.1) | `app.syncSpecialist` | sessão `sso-app` | `specialists:own-app` |
+| Mandar à IA um PDF que já está na plataforma | `file_id` no chat (6.2) | `chat.create`, com `documentPart(id)` | sessão `sso-app` | `chat` e `knowledge` |
+| Conferir em que página está um trecho citado | `GET /v1/documents/:id/text` (6.2) | `documents.text`, `documents.allText` | sessão `sso-app` | `knowledge` |
+| Avisar uma pessoa pelo sino e por e-mail, inclusive de madrugada | `POST /v1/app-notifications` (6.3) | `app.notify` | app token | `notifications:send` |
+| Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | `governance.track`, com `actorType: "system"` | sessão `sso-app` ou app token | `audit.ingest` |
+| Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | `app.current` | sessão `sso-app` | `apps:current` |
 
 Quem já estava logado antes de um escopo existir recebe `403 SCOPE_REQUIRED`: a pessoa precisa entrar
 de novo.
@@ -1000,10 +1000,10 @@ Authorization: Bearer <JWT da sessão sso-app>
 
 - **Corpo**: `name` (até 100), `description`, `instructions` (até 60.000),
   `model` e `ragEnabled` opcionais (omitidos não são alterados; na criação valem
-  `adalink/auto` e `false`) e `replace` (padrão `false`). Outros campos são
-  ignorados: ferramentas, conectores, MCP e visibilidade são da tela.
+  `adalink/auto` e `false`), `tools` (abaixo) e `replace` (padrão `false`).
+  Outros campos são ignorados: ligar conector ou MCP e visibilidade são da tela.
 - **Resposta**: `201` ao criar e `200` nos demais casos, com
-  `{ id, key, outcome, changedFields, visibility, status }`. `outcome` é
+  `{ id, key, outcome, changedFields, tools, visibility, status }`. `outcome` é
   `created`, `updated` ou `unchanged` (nada gravado: pode chamar a cada
   publicação).
 - **Nasce ativo e privado.** Quem criou publica pela tela, uma vez; as
@@ -1013,8 +1013,50 @@ Authorization: Bearer <JWT da sessão sso-app>
   exige `specialists.model.select`). Sincronize na sessão de um administrador e
   trate o `403` como "nada a fazer" nas demais.
 
+**Ferramentas do especialista (`tools`).** Sem o campo, o especialista nasce com
+todas as ferramentas do chat, e a descrição delas vai em toda chamada: numa
+medição de homologação, a mesma pergunta custou 135.641 tokens de entrada assim
+e 9.597 no modelo direto. Declare só o que o app usa:
+
+| Valor | Efeito |
+|-------|--------|
+| omitido | não muda a escolha gravada (na criação, vale o padrão: todas) |
+| `[]` | nenhuma ferramenta |
+| `["query_document", "query_spreadsheet"]` | só essas; é a lista completa, não um acréscimo |
+| `null` | desfaz a escolha e volta ao padrão |
+
+- A lista **só reduz**. Permissões da pessoa, flags da organização e o que está
+  desligado na tela continuam valendo; pedir uma ferramenta que o turno não teria
+  não a cria.
+- `connectors` mantém os conectores e MCP que a pessoa e a organização
+  configuraram. Sem ele, saem todos.
+- Identificadores: `connectors`; `search_knowledge_base`, `query_document`,
+  `query_spreadsheet`, `find_row`, `query_data`, `view_attachment`; `web_search`,
+  `fetch_url`, `deep_research`; `create_artifact`, `edit_artifact`,
+  `update_artifact`, `generate_long_document`, `extend_long_document`,
+  `edit_long_document_section`, `remove_long_document_section`,
+  `rewrite_long_document`, `generate_long_presentation`,
+  `edit_long_presentation_slide`, `remove_long_presentation_slide`,
+  `generate_long_kanban`, `generate_long_sheet`, `build_artifact_from_source`
+  (só com `connectors`), `read_artifact`, `export_artifact`, `generate_file`,
+  `generate_image`; `save_memory`, `edit_memory`, `remove_memory`,
+  `delete_memories_by_query`, `list_my_memories`; `get_analytics_metric`,
+  `get_business_parameter`; `workspace_list`, `read_file`, `write_file`,
+  `search_files`, `edit_file`, `publish_file`, `run_python`, `bash`,
+  `clone_repository`, `push_branch`, `browser_check`; `ask_user`,
+  `show_page_image`, `download_page`. A fonte é `SPECIALIST_APP_TOOLS`, em
+  `libs/shared/domain/src/catalog/specialist-app-tools.catalog.ts`.
+- **Documento longo**: sem `query_document`, um anexo grande demais para ir
+  inteiro na mensagem não é lido por completo. App que manda documento longo
+  mantém `query_document` (e `query_spreadsheet` para planilha).
+- Vale em toda conversa com o especialista (API, tela, WhatsApp), menos em tarefa
+  de squad. O que é da execução continua: transferir para atendente no WhatsApp,
+  caderno da rotina, plano e sessão de trabalho na tela. A mudança chega ao chat
+  em até 5 minutos.
+
 | Erro | Quando |
 |------|--------|
+| `400 INTEGRATED_APP_SPECIALIST_TOOL_UNKNOWN` | `tools` tem identificador fora do catálogo; a mensagem cita quais e nada é gravado |
 | `400` | chave fora de `^[a-z0-9][a-z0-9._-]{0,99}$`, corpo ou modelo inválido |
 | `403 INTEGRATED_APP_IDENTITY_REQUIRED` | token sem `azp`, ou que não é da sessão `sso-app` |
 | `403 INTEGRATED_APP_SPECIALIST_CREATE_FORBIDDEN` | a pessoa não tem `specialists.create` |

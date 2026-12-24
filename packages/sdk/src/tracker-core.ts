@@ -19,10 +19,19 @@ export interface AuditEventInput {
   success?: boolean;
   /** Contexto adicional (máx. 4KB serializado; nunca PII/segredos). */
   metadata?: Record<string, unknown>;
-  /** Quando ocorreu (default: agora). Janela aceita: -7 dias a +5 minutos. */
+  /**
+   * Quando ocorreu (default: agora). No futuro, até 5 minutos. No passado, até
+   * 7 dias, ou 90 com credencial de app integrado (sessão `sso-app` ou app token).
+   */
   occurredAt?: string | Date;
   /** Chave de idempotência — gerada automaticamente se omitida. */
   eventId?: string;
+  /**
+   * `system` para o que uma rotina fez sem pessoa: a trilha mostra "Sistema do
+   * app". Só vale com credencial de app integrado. Ato de pessoa vai sem isto,
+   * com a credencial dela.
+   */
+  actorType?: 'system';
 }
 
 export interface NormalizedAuditEvent extends Omit<AuditEventInput, 'occurredAt' | 'eventId'> {

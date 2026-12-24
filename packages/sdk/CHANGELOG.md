@@ -1,5 +1,11 @@
 # @adaflow/sdk
 
+## 0.11.0
+
+### Minor Changes
+
+- b6cfddb: Métodos para o que a plataforma oferece ao app integrado: `app.current`, `app.syncSpecialist` (com as ferramentas do especialista), `app.notify`, `documents.text`, `documents.allText` e `documentPart`. `governance.track` aceita `actorType: 'system'` para rotina e evento de até 90 dias.
+
 ## 0.10.0
 
 ### Minor Changes

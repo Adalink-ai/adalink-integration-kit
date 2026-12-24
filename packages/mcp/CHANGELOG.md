@@ -1,5 +1,12 @@
 # @adaflow/mcp
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [b6cfddb]
+  - @adaflow/sdk@0.11.0
+
 ## 0.2.1
 
 ### Patch Changes

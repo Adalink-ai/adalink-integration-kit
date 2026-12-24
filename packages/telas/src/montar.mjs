@@ -99,7 +99,7 @@ export async function montar(pasta, saida = join(pasta, "pronto")) {
       return destino;
     }),
   );
-  const codigo = join(saida, "codigo.md");
+  const codigo = join(saida, "telas.md");
   writeFileSync(codigo, documentoDoCodigo(lerCodigo(pasta)));
   return [...arquivos, codigo];
 }

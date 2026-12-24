@@ -5,7 +5,7 @@ Telas e design system de um app Adaflow antes do código do app: protótipo nave
 ```bash
 npx @adaflow/telas novo telas
 cd telas && npm install
-npx telas montar     # pronto/design-system.html, pronto/telas.html (arquivos únicos) e pronto/codigo.md
+npx telas montar     # pronto/design-system.html, pronto/telas.html (arquivos únicos) e pronto/telas.md
 npx telas conferir   # regras, contraste, celular e fotos em fotos/
 ```
 

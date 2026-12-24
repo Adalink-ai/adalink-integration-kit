@@ -53,4 +53,4 @@ Passe por `guia/fontes/unslop-sinais.md` item por item nas telas prontas e corri
 
 **Olhe as fotos.** Zerar a lista é o mínimo, não a prova de que ficou bom. Pergunte de cada uma: daria para saber de que produto é sem ler o nome? O olho sabe onde ir primeiro? Se a resposta for não, volte à assinatura.
 
-Entregue `pronto/design-system.html` e `pronto/telas.html` (arquivos únicos, abrem sem internet) e `pronto/codigo.md`, que a equipe usa para construir o app com as mesmas peças.
+Entregue `pronto/design-system.html` e `pronto/telas.html` (arquivos únicos, abrem sem internet) e `pronto/telas.md`, que a equipe usa para construir o app com as mesmas peças.

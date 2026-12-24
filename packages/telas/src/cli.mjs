@@ -4,7 +4,7 @@ import { relative, resolve } from "node:path";
 
 const AJUDA = `Uso:
   npx @adaflow/telas novo <pasta>       cria o projeto das telas (depois: cd <pasta> && npm install)
-  npx telas montar [pasta]              gera pronto/telas.html, pronto/design-system.html e pronto/codigo.md
+  npx telas montar [pasta]              gera pronto/telas.html, pronto/design-system.html e pronto/telas.md
   npx telas conferir [pasta]            monta, confere e guarda fotos em fotos/
 
 Leia guia/COMECE-AQUI.md no projeto criado.`;

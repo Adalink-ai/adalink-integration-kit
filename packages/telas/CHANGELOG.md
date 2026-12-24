@@ -1,5 +1,11 @@
 # @adaflow/telas
 
+## 0.1.1
+
+### Patch Changes
+
+- 72c64a8: O código das telas sai em `pronto/telas.md`.
+
 ## 0.1.0
 
 ### Minor Changes

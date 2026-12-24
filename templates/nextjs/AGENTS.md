@@ -38,6 +38,9 @@ Leia antes de mudar código. O que não está aqui está no código: não presum
 - **Adaflow fora do ar:** 503 e aviso. Nunca apague a sessão por isso.
 - **Log:** id, situação e contagem. Nunca conteúdo, nome, e-mail ou token.
 - **Erro:** `AppError` com código de `src/kernel/errors.ts` e mensagem "Expected X, got Y".
+- **Controle de tela:** botão, campo e lista vêm de `@/components/ui`. Se faltar um, crie lá, não na tela.
+- **Repetição:** antes de escrever, procure o que já existe. Trecho igual em dois lugares vira um só.
+- **Sobra:** o que ninguém usa sai na mesma PR.
 - **Dependência nova:** versão exata e motivo em `tools/gates/allowed-dependencies.json`.
 
 ## Escrita

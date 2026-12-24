@@ -38,6 +38,11 @@ const APPLICATION = {
   message: "O domínio não conhece os casos de uso.",
 };
 
+const HANDMADE_CONTROL = {
+  selector: "JSXOpeningElement[name.name=/^(button|select|textarea|input)$/]",
+  message: "Use o componente de @/components/ui. Se faltar um, crie lá e reaproveite nas outras telas.",
+};
+
 const restrict = (...patterns) => ({ "@typescript-eslint/no-restricted-imports": ["error", { patterns }] });
 
 export default tseslint.config(
@@ -64,6 +69,11 @@ export default tseslint.config(
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       ...restrict(ASTRYX, GENERATED),
     },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["src/components/ui/**", "src/**/*.test.tsx"],
+    rules: { "no-restricted-syntax": ["error", HANDMADE_CONTROL] },
   },
   { files: ["src/components/ui/**"], rules: restrict(GENERATED) },
   { files: ["src/kernel/**"], rules: restrict(ASTRYX) },

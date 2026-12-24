@@ -110,7 +110,7 @@ Código que existe mas não está ligado (escrito e testado, mas fora da composi
 | Eixo | Itens do catálogo |
 |---|---|
 | 1 Arquitetura (peso 2) | ARQ-01 a ARQ-04 |
-| 2 Clean Code | QUA-02, QUA-05, QUA-07 |
+| 2 Clean Code | QUA-02, QUA-05, QUA-07, QUA-08 |
 | 3 SOLID | ARQ-01, ARQ-02, QUA-06 |
 | 4 SRP | QUA-06, QUA-02 (tamanho) |
 | 5 Logs e observabilidade | OPS-03, SEG-08 |
@@ -126,7 +126,7 @@ Código que existe mas não está ligado (escrito e testado, mas fora da composi
 | 15 Front-end | UX-01 a UX-05, SEG-09 |
 | 16 DX e CI | PRO-02, PRO-03, PRO-05, OPS-01, OPS-02 |
 | 17 Aderência ao pedido (peso 2) | existe PRD ou especificação e o código a segue |
-| 18 Paridade com as telas | UX-04 |
+| 18 Paridade com as telas | UX-04, UX-06 |
 | 19 Correção e lógica (peso 2) | testes passando, typecheck limpo |
 | 20 Tipagem e TypeScript | QUA-01 |
 | 21 Prontidão para produção | OPS-03, OPS-06, OPS-07, SEG-09 |

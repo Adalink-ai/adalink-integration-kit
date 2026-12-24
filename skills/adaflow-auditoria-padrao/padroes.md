@@ -552,6 +552,12 @@ plataforma, que é o mais novo.
   - `TODO` só no formato `TODO(área): motivo`.
 - **Referência:** `obracheck/tools/gates/check-comments.sh`
 
+### QUA-08 · Sem repetição nem código sem uso · O
+- **Regra:**
+  - Trecho igual em dois lugares vira uma função, um hook ou um componente, no lugar que os dois já importam.
+  - Exportação, arquivo, parâmetro ou variável que ninguém usa sai na mesma PR. Uso só em teste não conta.
+- **Verificar:** `npx jscpd src --min-tokens 60` e `npx knip`; cada achado é corrigido ou explicado na PR.
+
 ---
 
 ## TST: testes
@@ -721,6 +727,13 @@ plataforma, que é o mais novo.
 ### UX-04 · Design system por tokens · R
 - **Regra:** cores, espaços e tipografia por tokens semânticos, sem hex solto em componente, e paridade com o canvas
   de telas.
+
+### UX-06 · Controle do design system · O
+- **Regra:**
+  - Botão, campo de texto e lista de opções vêm de `src/components/ui`. Nenhuma tela usa `<button>`, `<input>`,
+    `<select>` ou `<textarea>` direto.
+  - Se faltar um componente, ele nasce em `src/components/ui` e as telas o reaproveitam.
+- **Verificar:** `no-restricted-syntax` em `templates/nextjs/eslint.config.mjs`.
 
 ### UX-05 · Erro sem detalhe técnico · O
 - **Regra:**

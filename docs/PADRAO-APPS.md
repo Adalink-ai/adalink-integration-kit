@@ -130,6 +130,7 @@ homologação"; depois, vale o nível da tabela.
 | QUA-05 | Supressão de lint só com regra e motivo | O |
 | QUA-06 | Responsabilidade única por arquivo | O |
 | QUA-07 | Comentário explica o porquê; `TODO(área): motivo` | R |
+| QUA-08 | Sem código repetido nem código sem uso | O |
 
 ### TST: testes
 
@@ -181,6 +182,7 @@ homologação"; depois, vale o nível da tabela.
 | UX-02 | WCAG 2.2 AA: status não só por cor, alvo de 44 px, foco visível, labels | O |
 | UX-03 | Estados carregando, vazio, erro (com o código para o suporte) e offline quando houver campo | O |
 | UX-04 | Design system por tokens e paridade com o canvas de telas | R |
+| UX-06 | Botão, campo e lista saem do design system; nenhum feito à mão na tela | O |
 | UX-05 | Erro sem stack, URL interna, SQL ou id interno (só o código para o suporte); cota esgotada é aviso | O |
 
 ## O que o modelo já entrega

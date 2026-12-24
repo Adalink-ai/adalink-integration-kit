@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
@@ -12,8 +12,16 @@ const CAMINHOS = [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
 ];
 
+/** O Chromium que o espaço de trabalho da Adalink já traz, baixado pelo Playwright de Python. */
+function doEspacoDeTrabalho(raiz = "/opt/adalink-browser/ms-playwright") {
+  if (!existsSync(raiz)) return undefined;
+  return readdirSync(raiz)
+    .flatMap((v) => ["chrome-linux/headless_shell", "chrome-linux/chrome"].map((c) => join(raiz, v, c)))
+    .find((c) => existsSync(c));
+}
+
 async function abrirNavegador() {
-  const executablePath = CAMINHOS.find((c) => c && existsSync(c));
+  const executablePath = CAMINHOS.find((c) => c && existsSync(c)) ?? doEspacoDeTrabalho();
   try {
     return await chromium.launch(executablePath ? { executablePath } : {});
   } catch {
@@ -96,36 +104,49 @@ export async function conferirNoNavegador(pronto, fotos) {
   const faltas = [];
   let telas = [];
   try {
+    const assentar = (pagina) =>
+      pagina.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 80))));
+        window.scrollTo(0, 0);
+      });
     const abrir = async (visao, arquivo, hash) => {
       const pagina = await navegador.newPage({ viewport: visao.viewport, reducedMotion: "reduce" });
       const erros = [];
       pagina.on("pageerror", (e) => erros.push(`erro no código: ${e.message.split("\n")[0]}`));
       await pagina.goto(`${pathToFileURL(resolve(pronto, arquivo)).href}#${hash}`);
-      await pagina.waitForFunction(() => document.getElementById("raiz").childElementCount > 0, null, { timeout: 10_000 }).catch(() => erros.push("a página não desenhou nada"));
-      await pagina.evaluate(() => document.fonts.ready.then(() => undefined));
-      await pagina.waitForTimeout(150);
+      await pagina.waitForFunction(() => document.getElementById("raiz").childElementCount > 0, null, { timeout: 20_000 }).catch(() => erros.push("a página não desenhou nada"));
+      await assentar(pagina);
       return { pagina, erros };
+    };
+    const registrar = async ({ pagina, erros }, visao, nome, fullPage) => {
+      const medidas = await pagina.evaluate(medirPagina).catch((e) => [String(e.message)]);
+      await pagina.screenshot({ path: join(fotos, `${nome}-${visao.nome}.png`), fullPage });
+      faltas.push(...[...erros.splice(0), ...medidas].map((f) => `${nome}, ${visao.nome}: ${f}`));
     };
     const inicio = await abrir(VISOES[0], "telas.html", "");
     telas = (await inicio.pagina.evaluate(() => window.__telas)) ?? [];
     faltas.push(...inicio.erros);
     await inicio.pagina.close();
 
-    const trabalhos = VISOES.flatMap((visao) => [
-      ...telas.flatMap((t) => t.estados.map((e) => ({ visao, arquivo: "telas.html", nome: `${t.id}-${e.replace(/\s+/g, "-")}`, hash: `${t.id}/${encodeURI(e)}/${visao.modo}/so` }))),
-      { visao, arquivo: "design-system.html", nome: "design-system", hash: visao.modo },
-    ]);
-    const fila = [...trabalhos];
+    // Uma página por visão, que troca de tela pelo endereço: abrir o arquivo de novo a cada foto levava minutos.
     await Promise.all(
-      Array.from({ length: 4 }, async () => {
-        for (let t = fila.shift(); t; t = fila.shift()) {
-          const { pagina, erros } = await abrir(t.visao, t.arquivo, t.hash);
-          erros.push(...(await pagina.evaluate(medirPagina).catch((e) => [String(e.message)])));
-          await pagina.screenshot({ path: join(fotos, `${t.nome}-${t.visao.nome}.png`), fullPage: t.arquivo !== "telas.html" });
-          faltas.push(...erros.map((f) => `${t.nome}, ${t.visao.nome}: ${f}`));
-          await pagina.close();
-        }
-      }),
+      VISOES.flatMap((visao) => [
+        (async () => {
+          let aberta;
+          for (const tela of telas) {
+            for (const estado of tela.estados) {
+              const hash = `${tela.id}/${encodeURI(estado)}/${visao.modo}/so`;
+              if (aberta) {
+                await aberta.pagina.evaluate((h) => { window.location.hash = h; }, hash);
+                await assentar(aberta.pagina);
+              } else aberta = await abrir(visao, "telas.html", hash);
+              await registrar(aberta, visao, `${tela.id}-${estado.replace(/\s+/g, "-")}`, false);
+            }
+          }
+        })(),
+        (async () => registrar(await abrir(visao, "design-system.html", visao.modo), visao, "design-system", true))(),
+      ]),
     );
   } finally {
     await navegador.close();

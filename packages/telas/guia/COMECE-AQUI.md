@@ -49,8 +49,8 @@ Passe por `guia/fontes/unslop-sinais.md` item por item nas telas prontas e corri
 
 ## 5. Conferir
 
-`npx telas conferir` monta tudo, roda as regras da Hallmark, abre cada tela em cada estado no claro, no escuro e no celular, mede contraste, corte e letra, e guarda as fotos em `fotos/`.
+`npx telas conferir` monta tudo, roda as regras da Hallmark, abre cada tela em cada estado no claro, no escuro e no celular, mede contraste, corte e letra, e guarda as fotos em `fotos/`. Num app grande passa de um minuto: rode em segundo plano (`nohup npx telas conferir > conferir.txt 2>&1 &`) e leia `conferir.txt`.
 
 **Olhe as fotos.** Zerar a lista é o mínimo, não a prova de que ficou bom. Pergunte de cada uma: daria para saber de que produto é sem ler o nome? O olho sabe onde ir primeiro? Se a resposta for não, volte à assinatura.
 
-Entregue `pronto/design-system.html` e `pronto/telas.html`: são arquivos únicos, abrem sem internet.
+Entregue `pronto/design-system.html` e `pronto/telas.html` (arquivos únicos, abrem sem internet) e `pronto/codigo.md`, que a equipe usa para construir o app com as mesmas peças.

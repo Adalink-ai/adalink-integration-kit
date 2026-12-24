@@ -5,11 +5,11 @@ Telas e design system de um app Adaflow antes do código do app: protótipo nave
 ```bash
 npx @adaflow/telas novo telas
 cd telas && npm install
-npx telas montar     # pronto/design-system.html e pronto/telas.html, arquivos únicos
+npx telas montar     # pronto/design-system.html, pronto/telas.html (arquivos únicos) e pronto/codigo.md
 npx telas conferir   # regras, contraste, celular e fotos em fotos/
 ```
 
-Leia `guia/COMECE-AQUI.md` no projeto criado. O `conferir` abre o Chrome ou o Chromium instalado; em outro lugar, informe `CHROME_PATH`.
+Leia `guia/COMECE-AQUI.md` no projeto criado. O `conferir` abre o Chrome ou o Chromium instalado; também o do espaço de trabalho do Adaflow; em outro lugar, informe `CHROME_PATH`.
 
 ## Créditos
 

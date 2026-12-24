@@ -2,9 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
-import { lerCodigo } from "../src/conferir.mjs";
-import { paginaUnica } from "../src/montar.mjs";
+import { lerCodigo } from "../src/codigo.mjs";
+import { documentoDoCodigo, paginaUnica } from "../src/montar.mjs";
 import { novo } from "../src/novo.mjs";
 import { conferirCodigo, conferirEstados, conferirExemplo } from "../src/regras.mjs";
 
@@ -72,9 +73,17 @@ describe("novo", () => {
   });
 });
 
-it("a página única não deixa o código fechar a própria marca", () => {
-  const html = paginaUnica({ css: "a{content:'</style>'}", js: "const a = '</script><!--';" });
-  expect(html.match(/<\/script>/g)).toHaveLength(1);
-  expect(html.match(/<\/style>/g)).toHaveLength(1);
+it("a página única guarda o conteúdo comprimido e não deixa o código fechar a própria marca", () => {
+  const js = "const a = '</script><!--';";
+  const html = paginaUnica({ css: "a{content:'</style>'}", js });
+  expect(html.match(/<\/script>/g)).toHaveLength(3);
   expect(html).not.toContain("<!--");
+  const guardado = /id="codigo">([^<]+)</.exec(html)[1];
+  expect(gunzipSync(Buffer.from(guardado, "base64")).toString()).toBe(js);
+});
+
+it("o documento do código traz o tema e cada tela", () => {
+  const texto = documentoDoCodigo(lerCodigo(inicio));
+  expect(texto).toContain("## src/marca.ts");
+  expect(texto).toContain("## src/telas/Semana.tsx");
 });

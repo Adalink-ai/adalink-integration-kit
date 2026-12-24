@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
+import { lerCodigo } from "./codigo.mjs";
 
 const ENTRADAS = {
   "telas.html": `
@@ -32,23 +34,41 @@ const soLatinas = {
   },
 };
 
+/** Abre o conteúdo comprimido: sem isso a página passa dos 2 MB que o chat da Adalink aceita publicar. */
+const ABRIR = `
+const abrir = async (id) => {
+  const bytes = Uint8Array.from(atob(document.getElementById(id).textContent), (c) => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+};
+window.__fonte = "<!doctype html>" + document.documentElement.outerHTML + "</html>";
+Promise.all([abrir("estilo"), abrir("codigo")]).then(([css, js]) => {
+  document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
+  document.body.append(Object.assign(document.createElement("script"), { textContent: js }));
+});`;
+
 export function paginaUnica({ css, js }) {
-  const estilo = css.replace(/<\/style/gi, "<\\/style");
-  const codigo = js.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
+  const comprimir = (texto) => gzipSync(texto, { level: 9 }).toString("base64");
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Carregando</title>
-<style>${estilo}</style>
 </head>
 <body>
 <div id="raiz"></div>
-<script>${codigo}</script>
+<script type="text/plain" id="estilo">${comprimir(css)}</script>
+<script type="text/plain" id="codigo">${comprimir(js)}</script>
+<script>${ABRIR}</script>
 </body>
 </html>
 `;
+}
+
+/** O código das telas num documento só: é o que a equipe que constrói o app lê. */
+export function documentoDoCodigo(arquivos) {
+  const partes = arquivos.map(({ caminho, texto }) => `## ${caminho}\n\n\`\`\`${caminho.split(".").pop()}\n${texto.trimEnd()}\n\`\`\``);
+  return ["# Código das telas", "Tema, componentes e telas aprovadas, com Astryx e Hairline.", ...partes].join("\n\n") + "\n";
 }
 
 /** Monta cada página num arquivo só, com CSS, fontes e código dentro: abre sem servidor nem internet. */
@@ -79,5 +99,7 @@ export async function montar(pasta, saida = join(pasta, "pronto")) {
       return destino;
     }),
   );
-  return arquivos;
+  const codigo = join(saida, "codigo.md");
+  writeFileSync(codigo, documentoDoCodigo(lerCodigo(pasta)));
+  return [...arquivos, codigo];
 }

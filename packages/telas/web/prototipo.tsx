@@ -24,11 +24,12 @@ export interface Marca {
 declare global {
   interface Window {
     __telas?: { id: string; estados: string[] }[];
+    __fonte?: string;
   }
 }
 
-// Lido com o script ainda rodando: é o arquivo inteiro, usado para abrir a tela num quadro próprio.
-const FONTE = document.documentElement.outerHTML;
+// O arquivo inteiro, guardado antes de abrir: serve para mostrar a tela num quadro próprio.
+const FONTE = window.__fonte ?? "";
 
 interface Rota {
   tela: string;
@@ -93,7 +94,8 @@ function SoATela({ telas, tema, inicial }: { telas: Tela[]; tema: DefinedTheme; 
     };
     window.addEventListener("telas:ir", aoIr);
     window.addEventListener("message", aoReceber);
-    if (!emQuadro) window.addEventListener("hashchange", aoMudar);
+    if (emQuadro) window.parent.postMessage({ telasPronto: true }, "*");
+    else window.addEventListener("hashchange", aoMudar);
     return () => {
       window.removeEventListener("telas:ir", aoIr);
       window.removeEventListener("message", aoReceber);
@@ -122,19 +124,25 @@ function Bancada({ telas, marca, inicial }: { telas: Tela[]; marca: Marca; inici
   );
 
   useEffect(() => {
-    window.history.replaceState(null, "", `#${escrever(rota)}`);
+    try {
+      window.history.replaceState(null, "", `#${escrever(rota)}`);
+    } catch {
+      // Dentro do chat a página abre isolada e o navegador não deixa trocar o endereço; o resto funciona igual.
+    }
     quadro?.contentWindow?.postMessage({ mostrar: texto }, "*");
   }, [quadro, rota, texto]);
 
   useEffect(() => {
     const aoReceber = (e: MessageEvent) => {
       if (e.source !== quadro?.contentWindow) return;
-      const nova = (e.data as { telas?: string } | null)?.telas;
+      const dado = e.data as { telas?: string; telasPronto?: boolean } | null;
+      if (dado?.telasPronto) quadro?.contentWindow?.postMessage({ mostrar: texto }, "*");
+      const nova = dado?.telas;
       if (typeof nova === "string") setRota({ ...lerRota(telas, nova), so: false });
     };
     window.addEventListener("message", aoReceber);
     return () => window.removeEventListener("message", aoReceber);
-  }, [quadro, telas]);
+  }, [quadro, telas, texto]);
 
   const tela = telas.find((t) => t.id === rota.tela)!;
   return (

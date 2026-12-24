@@ -36,18 +36,33 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
 /** Uma volta por todas as organizações com trabalho. Devolve quantas mensagens foram tomadas. */
 export async function relayOnce(deps: RelayDeps): Promise<number> {
   let claimed = 0;
-  for (const organizationId of await deps.listOrganizations()) {
-    try {
-      await deps.dropExpiredCredentials(organizationId);
-      const messages = await deps.claimDue(organizationId);
-      claimed += messages.length;
-      for (const message of messages) await deliver(deps, message);
-    } catch (error) {
-      // O problema de uma organização não pode parar a fila das outras.
-      deps.log.error({ organizationId, ...errorFields(error) }, "outbox.organization_failed");
-    }
-  }
+  for (const organizationId of await deps.listOrganizations()) claimed += await relayOrganization(deps, organizationId);
   return claimed;
+}
+
+/** O problema de uma organização não pode parar a fila das outras: vira log e devolve zero. */
+export async function relayOrganization(deps: RelayDeps, organizationId: string): Promise<number> {
+  try {
+    await deps.dropExpiredCredentials(organizationId);
+    const messages = await deps.claimDue(organizationId);
+    for (const message of messages) await deliver(deps, message);
+    return messages.length;
+  } catch (error) {
+    deps.log.error({ organizationId, ...errorFields(error) }, "outbox.organization_failed");
+    return 0;
+  }
+}
+
+/** Repete a volta até a fila esvaziar ou o tempo acabar. O que sobrar fica para a próxima entrega. */
+export async function drain(round: () => Promise<number>, budgetMs: number): Promise<number> {
+  const deadline = Date.now() + budgetMs;
+  let total = 0;
+  let claimed: number;
+  do {
+    claimed = await round();
+    total += claimed;
+  } while (claimed > 0 && Date.now() < deadline);
+  return total;
 }
 
 async function deliver(deps: RelayDeps, message: ClaimedMessage): Promise<void> {

@@ -11,11 +11,13 @@ import { readWebhookSecret } from "@/modules/identity/infrastructure/organizatio
 import { notesUnitOfWork } from "@/modules/notes/infrastructure/notes-unit-of-work";
 import { adaflowJwt, exchangeCode, signIn, stubAdaflow, webhookOf } from "../../tests/support/adaflow";
 import { validEnv } from "../../tests/support/env";
+import { deliverSoon } from "./deliver-soon";
 
 vi.mock("@/kernel/delivery-credentials");
 vi.mock("@/modules/identity/infrastructure/membership-store");
 vi.mock("@/modules/identity/infrastructure/organization-settings");
 vi.mock("@/modules/notes/infrastructure/notes-unit-of-work");
+vi.mock("./deliver-soon");
 
 const store = {
   findOrganization: vi.fn<MembershipStore["findOrganization"]>(),
@@ -105,16 +107,19 @@ describe("login", () => {
 describe("rota protegida", () => {
   const write = (cookie: string, body: unknown = { text: "Oi" }) => addNote(post("/api/notes", { cookie, body }));
 
-  it("grava e libera a auditoria da escrita", async () => {
+  it("grava, libera a auditoria da escrita e a entrega em seguida", async () => {
     const response = await write(await signInAs(adaflowJwt()));
     expect(response.status).toBe(201);
     expect(addToStore).toHaveBeenCalledOnce();
     expect(lendCredential).toHaveBeenCalledOnce();
+    const [principal] = vi.mocked(lendCredential).mock.calls[0]!;
+    expect(deliverSoon).toHaveBeenCalledExactlyOnceWith(principal.organizationId);
   });
 
   it("não perde a escrita quando a liberação da auditoria falha", async () => {
     vi.mocked(lendCredential).mockRejectedValueOnce(new Error("banco"));
     expect((await write(await signInAs(adaflowJwt()))).status).toBe(201);
+    expect(deliverSoon).not.toHaveBeenCalled();
   });
 
   it.each([null, "https://outro.adalink.app"])("recusa a escrita com origem %s", async (origin) => {

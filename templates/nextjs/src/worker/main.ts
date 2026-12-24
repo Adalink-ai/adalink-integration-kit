@@ -1,37 +1,22 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { AUDIT_TOPIC } from "@/kernel/audit";
-import { assertDatabaseReady, closeDatabase, listOrganizationsWithWork, withTenant } from "@/kernel/db";
-import { dropCredential, dropExpiredCredentials, readCredential } from "@/kernel/delivery-credentials";
+import { assertDatabaseReady, closeDatabase } from "@/kernel/db";
 import { getEnv } from "@/kernel/env";
 import { errorFields } from "@/kernel/errors";
 import { logger } from "@/kernel/logger";
-import { claimDue, settle } from "@/kernel/outbox";
-import { deliverAuditEvent } from "./deliver-audit-event";
-import { type RelayDeps, relayOnce } from "./relay";
+import { relayOnce } from "./relay";
+import { relayDeps } from "./relay-deps";
 
 const IDLE_MS = 2_000;
 
 async function main(): Promise<void> {
-  const env = getEnv();
+  getEnv();
   await assertDatabaseReady();
   const log = logger();
   const stop = new AbortController();
   // Termina a volta em andamento antes de sair; o que sobrar volta à fila pelo prazo da tomada.
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop.abort());
 
-  const deps: RelayDeps = {
-    handlers: {
-      [AUDIT_TOPIC]: deliverAuditEvent({ gatewayUrl: env.ADAFLOW_GATEWAY_URL, app: env.ADAFLOW_APP_SLUG }),
-    },
-    listOrganizations: listOrganizationsWithWork,
-    claimDue,
-    settle,
-    readCredential,
-    dropCredential: (organizationId, userId) => withTenant(organizationId, (tx) => dropCredential(tx, userId)),
-    dropExpiredCredentials,
-    log,
-  };
-
+  const deps = relayDeps();
   log.info("worker.started");
   while (!stop.signal.aborted) {
     const claimed = await relayOnce(deps).catch((error: unknown) => {

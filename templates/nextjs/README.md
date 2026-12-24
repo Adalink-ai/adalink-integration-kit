@@ -8,7 +8,7 @@ e no [padrão Adalink para apps](https://github.com/Adalink-ai/adalink-integrati
 - **Login pelo Adaflow** com a sessão só no servidor. Nenhum token chega ao navegador.
 - **Papéis próprios do app** (`ADMIN`, `EDITOR`, `VIEWER`). O papel da pessoa no Adaflow não vale aqui.
 - **Isolamento entre organizações** no Postgres, com RLS forçada: esquecer um filtro não vaza dado.
-- **Trilha e fila de saída** gravadas junto com a mudança. Um worker entrega a auditoria ao Adaflow.
+- **Trilha e fila de saída** gravadas junto com a mudança. A auditoria chega ao Adaflow logo depois da resposta.
 - **Webhook da organização**, que encerra o acesso de quem saiu.
 - **`pnpm check`**: formatação, gates, lint com limite entre camadas, tipos, testes com cobertura e build.
 - **Um módulo de exemplo** (`notes`), para copiar e depois [remover](#remover-o-exemplo).
@@ -67,7 +67,11 @@ Cada variável está explicada em [.env.example](.env.example). O app não sobe 
 
 ## Deploy
 
-São dois processos do mesmo código, com o mesmo ambiente: `pnpm start` (depois de `pnpm build`) e `pnpm worker`.
+A fila sai logo depois de cada resposta. Falta só quem repita o que falhou ([ADR 0004](docs/adr/0004-entrega-logo-depois-da-resposta.md)):
+
+- **Na Vercel:** `vercel.json` já traz a rotina agendada. Configure `CRON_SECRET` e não rode worker.
+- **Em servidor próprio:** dois processos do mesmo código, `pnpm start` (depois de `pnpm build`) e `pnpm worker`.
+
 O passo a passo do primeiro deploy, a troca de segredos e a fila parada estão em
 [docs/runbooks/operacao.md](docs/runbooks/operacao.md).
 

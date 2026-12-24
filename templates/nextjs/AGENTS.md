@@ -10,17 +10,17 @@ Leia antes de mudar código. O que não está aqui está no código: não presum
 
 ## Onde cada coisa fica
 
-| Preciso de                       | Lugar                                                          |
-| -------------------------------- | -------------------------------------------------------------- |
-| Regra de negócio                 | `src/modules/<módulo>/domain`, sem I/O                         |
-| Ação de uma pessoa               | `src/modules/<módulo>/application`, um arquivo por caso de uso |
-| Banco ou SDK do Adaflow          | `src/modules/<módulo>/infrastructure`                          |
-| Rota                             | `src/app/api/<nome>/route.ts`, com `protectedRoute`            |
-| Página                           | `src/app/**/page.tsx`, com `requirePageAccess`                 |
-| Componente visual novo do Astryx | reexporte em `src/components/ui/index.ts`                      |
-| Permissão                        | `src/kernel/access.ts`                                         |
-| Ação auditada                    | `src/kernel/audit.ts`                                          |
-| Outra entrega em segundo plano   | `enqueue` na transação e um tratador em `src/worker/main.ts`   |
+| Preciso de                       | Lugar                                                              |
+| -------------------------------- | ------------------------------------------------------------------ |
+| Regra de negócio                 | `src/modules/<módulo>/domain`, sem I/O                             |
+| Ação de uma pessoa               | `src/modules/<módulo>/application`, um arquivo por caso de uso     |
+| Banco ou SDK do Adaflow          | `src/modules/<módulo>/infrastructure`                              |
+| Rota                             | `src/app/api/<nome>/route.ts`, com `protectedRoute`                |
+| Página                           | `src/app/**/page.tsx`, com `requirePageAccess`                     |
+| Componente visual novo do Astryx | reexporte em `src/components/ui/index.ts`                          |
+| Permissão                        | `src/kernel/access.ts`                                             |
+| Ação auditada                    | `src/kernel/audit.ts`                                              |
+| Outra entrega em segundo plano   | `enqueue` na transação e um tratador em `src/worker/relay-deps.ts` |
 
 `src/modules/notes` é o exemplo completo.
 
@@ -32,7 +32,7 @@ Leia antes de mudar código. O que não está aqui está no código: não presum
   estrangeira que inclui a organização, tudo na própria migração.
 - **Escrita:** dado, trilha e fila na mesma transação.
 - **Efeito externo:** nunca dentro da transação nem direto na rota. Vai para a fila, e quem recebe descarta repetição
-  pelo id da mensagem.
+  pelo id da mensagem. A entrega sai sozinha depois da resposta: não crie outro caminho para "ser na hora".
 - **Token:** o JWT não vai para resposta, log nem propriedade de componente de cliente.
 - **Rota que escreve:** passa por `protectedRoute` ou `publicRoute`, que conferem o header `Origin`.
 - **Adaflow fora do ar:** 503 e aviso. Nunca apague a sessão por isso.

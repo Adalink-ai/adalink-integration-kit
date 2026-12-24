@@ -114,7 +114,7 @@ homologação"; depois, vale o nível da tabela.
 | ARQ-03 | Módulos não se importam; conversam por eventos ou por registro | R |
 | ARQ-04 | Contratos zod compartilhados e cliente tipado (SDK do OpenAPI) | O |
 | ARQ-05 | Toda escrita auditada na mesma transação, em trilha imutável | O |
-| ARQ-06 | Efeito colateral pela outbox, com dead-letter consultável | O |
+| ARQ-06 | Efeito colateral pela outbox, entregue logo depois da resposta e repetido por worker ou rotina agendada, com dead-letter consultável | O |
 | ARQ-07 | Ambiente validado por schema na subida | O |
 | ARQ-08 | Erros tipados com código estável e mensagem "Expected X, got Y"; `catch` loga ou relança | O |
 | ARQ-09 | Ids UUID v7 gerados na aplicação | R |

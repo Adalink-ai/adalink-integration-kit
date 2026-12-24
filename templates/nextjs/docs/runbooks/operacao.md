@@ -5,7 +5,7 @@
 1. No servidor de banco, com um administrador, rode `prisma/bootstrap.sql` com **senhas novas** e só o banco do
    ambiente. O usuário `app_runtime` não pode ter `BYPASSRLS` nem ser dono das tabelas.
 2. Preencha as variáveis de `.env.example`. `DATABASE_MIGRATION_URL` só existe no passo de migração.
-3. Rode `pnpm db:migrate`, suba `pnpm start` e `pnpm worker`, e espere `GET /health/ready` responder 200.
+3. Rode `pnpm db:migrate`, suba `pnpm start` e `pnpm worker` (na Vercel, `CRON_SECRET` no lugar do worker), e espere `GET /health/ready` responder 200.
 4. O endereço do app precisa estar em `*.adalink.app` ou `*.adalink.ai`, que o login do Adaflow aceita.
 5. No Adaflow, cadastre o webhook da organização com o endereço `https://<app>/hooks/adaflow/<id da organização>` e os
    eventos `organization.member.removed` e `organization.member.role.changed`.
@@ -18,7 +18,8 @@
 
 ## A auditoria não chega ao Adaflow
 
-1. O worker está no ar? Procure `worker.started` e `outbox.settled` no log.
+1. A entrega está rodando? Procure `outbox.settled` no log. Sem ele, procure `worker.started` (servidor próprio) ou
+   `deliveries.round_finished` (rotina agendada). Rotina com 401 é `CRON_SECRET` ausente ou diferente.
 2. `pnpm outbox list <organização>` mostra as mensagens `DEAD` e o motivo:
 
    | Motivo                                          | O que fazer                                                                                         |

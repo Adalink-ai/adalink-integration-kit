@@ -474,8 +474,16 @@ plataforma, que é o mais novo.
 ### ARQ-06 · Efeito colateral pela outbox · O
 - **Regra:**
   - E-mail, webhook, job e integração nascem na mesma transação da mudança (outbox) e saem por um relay.
+  - O relay roda logo depois da resposta (`after` do Next), para a ação aparecer no Adaflow em segundos. O JWT
+    emprestado vale 15 minutos: só uma rotina agendada perderia parte dos eventos.
+  - Algo repete o que falhou: um processo contínuo (`pnpm worker`) ou, em hospedagem sem ele, como a Vercel, uma rotina
+    agendada com segredo próprio.
   - Job com tentativas esgotadas vai para uma dead-letter consultável.
-- **Verificar:** envio direto de e-mail ou HTTP dentro do caso de uso de escrita.
+- **Verificar:**
+  - Não há envio direto de e-mail ou HTTP dentro do caso de uso de escrita.
+  - O ambiente publicado tem quem entregue a fila: worker no ar ou rotina agendada respondendo 200.
+- **Referência:** `adalink-integration-kit/templates/nextjs/src/server/deliver-soon.ts` e
+  `src/app/hooks/deliveries/route.ts`
 
 ### ARQ-07 · Configuração validada na subida · O
 - **Regra:** o ambiente é lido e validado por schema (zod) num ponto só; faltou variável obrigatória, o processo

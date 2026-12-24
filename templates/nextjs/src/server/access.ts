@@ -7,6 +7,7 @@ import { logger } from "@/kernel/logger";
 import { enterOrganization } from "@/modules/identity/application/enter-organization";
 import { type AuthenticatedSession, adaflowSession } from "@/modules/identity/infrastructure/adaflow-session";
 import { inOrganization } from "@/modules/identity/infrastructure/membership-store";
+import { deliverSoon } from "./deliver-soon";
 
 export interface Access {
   principal: Principal;
@@ -47,10 +48,11 @@ async function reportAccess(session: AuthenticatedSession, deniedReason?: string
   if (!result.ok) logger().warn(errorFields(result.error), "access.report_failed");
 }
 
-/** Libera a auditoria pendente da pessoa. Falhar aqui só atrasa a entrega, então nunca derruba o pedido. */
+/** Libera a auditoria pendente da pessoa e a entrega em seguida. Falhar aqui só atrasa, nunca derruba o pedido. */
 export async function releaseAudit({ principal, session }: Access): Promise<void> {
   try {
     await lendCredential(principal, session);
+    deliverSoon(principal.organizationId);
   } catch (error) {
     logger().warn({ organizationId: principal.organizationId, ...errorFields(error) }, "audit.release_failed");
   }

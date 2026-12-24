@@ -25,6 +25,7 @@ const schema = z
     ADAFLOW_APP_SLUG: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "use minúsculas, números e hífen"),
     ADAFLOW_SSO_REDIRECT_HOSTS: hostList,
     ADAFLOW_SESSION_SECRET: secret,
+    CRON_SECRET: secret.optional(),
   })
   .superRefine((env, context) => {
     const app = new URL(env.APP_URL);

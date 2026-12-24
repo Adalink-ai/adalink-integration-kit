@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { newId } from "@/kernel/ids";
 import { createLogger } from "@/kernel/logger";
 import { type ClaimedMessage, MAX_ATTEMPTS } from "@/kernel/outbox";
-import { type Delivery, type RelayDeps, relayOnce, retryDelayMs } from "./relay";
+import { type Delivery, drain, type RelayDeps, relayOnce, retryDelayMs } from "./relay";
 
 const messageOf = (overrides: Partial<ClaimedMessage> = {}): ClaimedMessage => ({
   id: newId(),
@@ -113,5 +113,23 @@ describe("espera entre tentativas", () => {
     expect(retryDelayMs(30, () => 1)).toBe(3_600_000);
     expect(retryDelayMs(1, () => 0)).toBe(2_500);
     expect(retryDelayMs(1)).toBeGreaterThanOrEqual(2_500);
+  });
+});
+
+describe("esvaziar a fila", () => {
+  it("repete enquanto houver mensagem e soma o que tomou", async () => {
+    const round = vi
+      .fn<() => Promise<number>>()
+      .mockResolvedValueOnce(20)
+      .mockResolvedValueOnce(3)
+      .mockResolvedValue(0);
+    expect(await drain(round, 1_000)).toBe(23);
+    expect(round).toHaveBeenCalledTimes(3);
+  });
+
+  it("para quando o tempo acaba, mesmo com mensagem na fila", async () => {
+    const round = vi.fn(() => Promise.resolve(20));
+    expect(await drain(round, 0)).toBe(20);
+    expect(round).toHaveBeenCalledOnce();
   });
 });

@@ -18,6 +18,8 @@ está em beta.
 
 - Atualizar ou trocar a biblioteca mexe numa pasta só.
 - A CSP libera o atributo `style`, usado pelo Astryx para posicionar. Folha de estilo e script continuam com nonce.
+- O Astryx cria no navegador o estilo das camadas suspensas, sem nonce. `LayerStyles` o entrega pelo servidor. O teste ao
+  lado acusa se uma atualização da biblioteca mudar isso.
 
 ## Alternativas descartadas
 

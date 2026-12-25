@@ -54,3 +54,7 @@ Leia antes de mudar código. O que não está aqui está no código: não presum
 
 As duas APIs são mais novas que a maioria dos exemplos. Antes de usar, leia `node_modules/next/dist/docs/` e os tipos
 em `node_modules/@astryxdesign/core`. A CSP usa nonce: script embutido sem ele é bloqueado, em `src/proxy.ts`.
+
+Lista, menu e outras camadas suspensas do Astryx funcionam com essa CSP: `LayerStyles`, no layout, entrega o estilo delas
+com o nonce. Não troque por controle nativo. No `DateInput`, use `presentation="adaptive-bottom-sheet"`: o seletor nativo
+do toque cria um estilo sem nonce.

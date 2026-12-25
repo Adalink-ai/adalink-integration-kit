@@ -6,4 +6,5 @@ export { Text } from "@astryxdesign/core/Text";
 export { TextInput } from "@astryxdesign/core/TextInput";
 export { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 export { Button } from "./button";
+export { LayerStyles } from "./layer-styles";
 export { ThemeProvider } from "./theme-provider";

@@ -1,5 +1,11 @@
 # @adaflow/telas
 
+## 0.3.0
+
+### Minor Changes
+
+- c6139f5: O exemplo ganha a tela de entrada e a de detalhe, com a decisão e o efeito de cada saída, e a conferência acusa tela em que o conteúdo ocupa menos de 40% da altura.
+
 ## 0.2.0
 
 ### Minor Changes

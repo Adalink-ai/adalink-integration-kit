@@ -12,6 +12,7 @@ import {
   type DownloadMediaOptions,
   type FinishedMediaGeneration,
   type ListMediaQuery,
+  type MediaApiErrorCode,
   type MediaCapabilities,
   type MediaGeneration,
   type MediaImageGeneration,
@@ -36,6 +37,8 @@ const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{8,200}$/;
 const READ_RETRY: ReadonlySet<number> = new Set([429, 502, 503, 504]);
 /** Só em chamada que pode ser repetida sem gerar nem cobrar de novo. */
 const WRITE_RETRY: ReadonlySet<number> = new Set([429, 503]);
+/** O primeiro pedido com esta chave ainda não entrou na fila. Os outros 409 são definitivos. */
+const CREATE_RETRY_CODES: ReadonlySet<string> = new Set<MediaApiErrorCode>(['IDEMPOTENCY_KEY_IN_PROGRESS']);
 
 const POLL = {
   image: { intervalMs: 3_000, maxIntervalMs: 15_000 },
@@ -191,7 +194,10 @@ export class MediaResource {
     return created;
   }
 
-  /** Situação e resultado. Cada consulta traz uma `output.url` nova, válida por 1 hora. */
+  /**
+   * Situação e resultado. Cada consulta traz uma `output.url` nova, válida por 1
+   * hora. Funciona com a flag desligada, para o que já começou; `cancel` também.
+   */
   async get(id: string, options?: CallOptions): Promise<MediaGeneration> {
     return parseGeneration(await this.read(`/generations/${checkId(id, 'id')}`, options));
   }
@@ -213,8 +219,9 @@ export class MediaResource {
 
   /**
    * Consulta até a geração terminar, com espera crescente. Devolve qualquer
-   * situação final: confira `status` antes de usar `output`. Desistir da espera
-   * (prazo ou `signal`) não cancela a geração.
+   * situação final: confira `status` antes de usar `output`. Não espera
+   * `charged`, que pode mudar depois. Desistir da espera (prazo ou `signal`) não
+   * cancela a geração.
    */
   async waitFor(id: string, options: WaitForMediaOptions = {}): Promise<FinishedMediaGeneration> {
     const { intervalMs, maxIntervalMs, waitTimeoutMs = WAIT_TIMEOUT_MS, signal, timeoutMs } = options;
@@ -277,6 +284,7 @@ export class MediaResource {
       headers: { 'idempotency-key': checkIdempotencyKey(idempotencyKey) },
       body,
       retryStatuses: WRITE_RETRY,
+      retryCodes: CREATE_RETRY_CODES,
     });
     const replayed = res.headers.get('idempotency-replayed') === 'true';
     return { ...parseGeneration(await this.parseJson(res)), replayed };

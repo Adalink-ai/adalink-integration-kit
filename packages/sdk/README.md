@@ -440,10 +440,19 @@ if (pronta.status === 'completed') {
 - **`idempotencyKey` é obrigatória** e o SDK nunca cria uma. Ao tentar o mesmo
   pedido de novo, repita a chave: é o que impede gerar e cobrar duas vezes.
   Depois de `failed`, geração nova pede chave nova.
-- O SDK repete sozinho em 429, 503 e falha de rede, com a mesma chave. Se o
+- O SDK repete sozinho em 429, 503 e falha de rede, com a mesma chave. Ao criar,
+  também no `409 IDEMPOTENCY_KEY_IN_PROGRESS` (pedido igual ainda em preparo); os
+  outros 409 nunca se repetem. Se o
   `Retry-After` passar de 5 s, o erro volta com `retryAfterMs`.
 - `waitFor` devolve qualquer situação final sem lançar. Desistir da espera não
   cancela: use `cancel`. Em função serverless, grave o `id` e consulte com `get`.
+- `charged` pode vir `false` logo depois de `completed` e virar `true` mais tarde.
+  Use o arquivo sem esperar por ele, e não mostre `false` como "grátis".
+- Com a flag desligada, `get`, `waitFor`, `download` e `cancel` seguem valendo para
+  o que já começou. Criar, listar, enviar referência e `capabilities` dão `403`.
+- `403` sem código ao criar: falta a permissão do Estúdio Criativo da pessoa na
+  Adaflow, ou a flag está desligada. Veja no guia
+  [como distinguir](../../docs/INTEGRATED-APPS-GUIDE.md#66-imagem-e-vídeo).
 - `err.isScopeError`: a pessoa entrou antes de o escopo existir e precisa sair e
   entrar de novo no app. Renovar o JWT não resolve.
 - Recusa da plataforma é `AdaflowApiError`; falha vista pelo SDK (prazo, tipo,

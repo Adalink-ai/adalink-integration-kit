@@ -139,6 +139,63 @@ describe('media.createImage e media.createVideo', () => {
     expect(calls).toHaveLength(1);
   });
 
+  describe('pedido igual ainda em preparo (409 IDEMPOTENCY_KEY_IN_PROGRESS)', () => {
+    const inProgress = (retryAfter = '0.001') =>
+      refusal(409, 'IDEMPOTENCY_KEY_IN_PROGRESS', { 'retry-after': retryAfter }, { retryable: true, retryAfterSeconds: 2 });
+
+    it.each(['createImage', 'createVideo'] as const)('%s repete com a mesma chave e o mesmo corpo', async (method) => {
+      const body = method === 'createImage' ? generation() : video();
+      const { media, calls } = setup([inProgress(), json(body, 202, { 'idempotency-replayed': 'true' })]);
+      await expect(media[method](image)).resolves.toMatchObject({ id: GENERATION_ID, replayed: true });
+      expect(calls.map((c) => c.headers.get('idempotency-key'))).toEqual([image.idempotencyKey, image.idempotencyKey]);
+      expect(calls[1]?.body).toBe(calls[0]?.body);
+    });
+
+    it('espera os 2 s do Retry-After', async () => {
+      vi.useFakeTimers();
+      const { media, calls } = setup([inProgress('2'), json(generation(), 202)]);
+      const pending = media.createImage(image);
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toMatchObject({ status: 'queued' });
+    });
+
+    it('esgota as tentativas e devolve o erro', async () => {
+      const { media, calls } = setup([inProgress(), inProgress(), inProgress()]);
+      await expect(media.createImage(image)).rejects.toMatchObject({
+        name: 'AdaflowApiError', status: 409, code: 'IDEMPOTENCY_KEY_IN_PROGRESS', body: { retryable: true },
+      });
+      expect(calls).toHaveLength(3);
+    });
+
+    it('não repete com Retry-After longo nem com retry: false', async () => {
+      const long = setup([inProgress('60')]);
+      await expect(long.media.createImage(image)).rejects.toMatchObject({ status: 409, retryAfterMs: 60_000 });
+      const off = setup([inProgress()], { retry: false });
+      await expect(off.media.createImage(image)).rejects.toMatchObject({ status: 409 });
+      expect([long.calls.length, off.calls.length]).toEqual([1, 1]);
+    });
+
+    it('o signal interrompe a espera', async () => {
+      const controller = new AbortController();
+      const { media, calls } = setup([inProgress('2')]);
+      const pending = caught(media.createImage(image, { signal: controller.signal }));
+      await vi.waitFor(() => expect(calls).toHaveLength(1));
+      controller.abort(new Error('pessoa desistiu'));
+      expect((await pending)?.message).toBe('pessoa desistiu');
+      expect(calls).toHaveLength(1);
+    });
+
+    it('os outros 409 não se repetem, nem com Retry-After', async () => {
+      const conflict = setup([refusal(409, 'IDEMPOTENCY_KEY_CONFLICT', { 'retry-after': '0.001' })]);
+      await expect(conflict.media.createImage(image)).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_CONFLICT' });
+      const cancel = setup([refusal(409, 'GENERATION_NOT_CANCELABLE', { 'retry-after': '0.001' })]);
+      await expect(cancel.media.cancel(GENERATION_ID)).rejects.toMatchObject({ code: 'GENERATION_NOT_CANCELABLE' });
+      expect([conflict.calls.length, cancel.calls.length]).toEqual([1, 1]);
+    });
+  });
+
   it('retry: false vale também aqui', async () => {
     const { media, calls } = setup([refusal(503)], { retry: false });
     await expect(media.createImage(image)).rejects.toMatchObject({ status: 503 });
@@ -168,6 +225,22 @@ describe('recusas da plataforma', () => {
     const err = await caught(media.createImage(image));
     expect(err).toMatchObject({ status: 403, code: 'SCOPE_REQUIRED', isScopeError: true });
     expect(err?.message).toContain('entrar de novo');
+  });
+
+  it('com a flag desligada no meio, a geração em andamento ainda se consulta, baixa e cancela', async () => {
+    const off = () => json({ statusCode: 403, message: 'Recurso desligado' }, 403);
+    const file = new Response(PNG, { headers: { 'content-type': 'image/png' } });
+    const { media, pending } = setup([
+      off(), off(), off(), json(completed()), json(completed()), file, json(generation({ status: 'canceled' })),
+    ]);
+    const refused = { status: 403, code: undefined };
+    await expect(media.capabilities()).rejects.toMatchObject(refused);
+    await expect(media.list()).rejects.toMatchObject(refused);
+    await expect(media.createImage(image)).rejects.toMatchObject(refused);
+    await expect(media.waitFor(GENERATION_ID)).resolves.toMatchObject({ status: 'completed' });
+    await expect(media.download(GENERATION_ID)).resolves.toMatchObject({ data: PNG });
+    await expect(media.cancel(GENERATION_ID)).resolves.toMatchObject({ status: 'canceled' });
+    expect(pending()).toBe(0);
   });
 
   it('flag desligada ou falta de permissão é 403 sem ser erro de escopo', async () => {
@@ -365,6 +438,12 @@ describe('media.waitFor', () => {
     expect(calls).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     await expect(pending).resolves.toMatchObject({ status: 'canceled' });
+  });
+
+  it('concluída com a cobrança ainda não registrada encerra a espera', async () => {
+    const { media, calls } = setup([json(completed({ charged: false }))]);
+    await expect(media.waitFor(GENERATION_ID)).resolves.toMatchObject({ status: 'completed', charged: false });
+    expect(calls).toHaveLength(1);
   });
 
   it.each(['failed', 'rejected', 'insufficient_credits', 'canceled'])('devolve %s sem lançar', async (status) => {

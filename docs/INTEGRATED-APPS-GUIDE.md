@@ -1249,7 +1249,11 @@ servidor, com a sessão `sso-app` da pessoa; app token não vale. Use `client.me
 - **Assíncrono, sem webhook**: criar responde `202`. Consulte a cada 3 s (imagem) ou 10 s (vídeo), com
   espera crescente. Passados 30 minutos, a plataforma encerra como `GENERATION_TIMEOUT`.
 - **Situações finais**: `completed`, `failed`, `rejected` (moderação), `insufficient_credits` e `canceled`.
-  Só `completed` pode ser cobrada.
+  Só `completed` é cobrada. `charged` diz se a cobrança já foi registrada: pode vir `false` logo após
+  `completed` e virar `true` instantes ou minutos depois. Não espere por ele para usar o arquivo nem conclua,
+  pelo `false`, que foi de graça.
+- **Flag desligada**: consultar por id e cancelar continuam funcionando, para o que já começou. Criar, listar,
+  enviar referência e capacidades respondem `403`. Módulo, escopo, permissão e dono valem sempre.
 - **Resultado**: `output.url` vale 1 hora e dá acesso ao arquivo. Copie-o para o armazenamento do app e não
   registre a URL em log.
 
@@ -1258,14 +1262,29 @@ servidor, com a sessão `sso-app` da pessoa; app token não vale. Use `client.me
 | `402 INSUFFICIENT_CREDITS` | Avisar que a organização está sem créditos; nada foi criado |
 | `403 SCOPE_REQUIRED` | Sessão aberta antes do escopo: a pessoa sai e entra de novo |
 | `403 INTEGRATED_APP_IDENTITY_REQUIRED` | Token sem `azp`, ou que não é da sessão `sso-app` |
-| `403 MODULE_NOT_ENABLED`, ou `403` sem código | Módulo ou flag desligados, ou pessoa sem permissão |
+| `403 MODULE_NOT_ENABLED` | Módulo desligado na organização |
+| `403` sem código | Falta a permissão da pessoa, ou flag desligada (ver abaixo) |
 | `403 DLP_BLOCKED` | O prompt foi barrado pela política de dados |
 | `404 MEDIA_GENERATION_NOT_FOUND`, `MEDIA_UPLOAD_NOT_FOUND` | Não existe, ou é de outro app, organização ou pessoa |
+| `409 IDEMPOTENCY_KEY_IN_PROGRESS` | Pedido igual ainda em preparo: repetir com a **mesma** chave depois do `Retry-After` (o SDK já faz ao criar) |
 | `409 IDEMPOTENCY_KEY_CONFLICT` | Usar chave nova para outro conteúdo |
 | `409 GENERATION_NOT_CANCELABLE` | Já terminou, ou é imagem em geração |
 | `422 REFERENCE_INVALID`, `UNSUPPORTED_PARAMETER`, `MODEL_NOT_AVAILABLE`, `MEDIA_UPLOAD_INVALID` | Corrigir o pedido (`field` diz o campo) com base em `capabilities` |
 | `429 TOO_MANY_ACTIVE_GENERATIONS` | Passou de 5 ativas por pessoa ou 10 por app: esperar e repetir com a mesma chave |
-| `503` | Repetir com a mesma chave |
+| `503 MEDIA_UNAVAILABLE`, ou outro `503` | Repetir com a mesma chave |
+
+**Quem pode gerar.** A pessoa precisa de duas coisas: a liberação dentro do app e a permissão
+`creative-studio.generations.create` na Adaflow. O papel member não a tem por padrão; quem administra a
+organização pode conceder.
+
+**`403` sem código ao criar.** A plataforma não dá código a esses casos. Consulte `GET /capabilities` com a
+mesma pessoa, sem depender do texto da mensagem:
+
+| `capabilities` responde | O que aconteceu |
+|---|---|
+| `200`, com `image.enabled` (ou `video.enabled`) `true` | Falta a permissão de gerar: a pessoa pede a quem administra a organização na Adaflow |
+| `200`, com `enabled: false` | A flag daquele tipo está desligada |
+| `403` sem código | Flag de apps integrados desligada **ou** falta de `creative-studio.models.read`: não dá para distinguir. Diga que o recurso não está disponível para a pessoa e oriente a falar com quem administra |
 
 ## 7. Referências
 

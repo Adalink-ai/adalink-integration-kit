@@ -111,6 +111,11 @@ export interface RequestOptions extends CallOptions {
    * informe só quando repetir não duplica efeito (ex.: com `Idempotency-Key`).
    */
   retryStatuses?: ReadonlySet<number>;
+  /**
+   * Códigos de erro que também podem ser repetidos, quando o status sozinho não
+   * basta para decidir (ex.: um 409 que se repete e outro que não).
+   */
+  retryCodes?: ReadonlySet<string>;
   /** Request sobrevive ao unload da página (flush final do tracker no browser). */
   keepalive?: boolean;
 }
@@ -225,16 +230,15 @@ export class HttpTransport {
       const retryAfterMs = parseRetryAfterMs(res);
       // Com `retryStatuses`, prazo acima do teto vira erro: repetir antes dele seria desrespeitá-lo.
       const waitable = opts.retryStatuses === undefined || (retryAfterMs ?? 0) <= RETRY_CAP_MS;
-      if (attempt < retries && retryStatuses.has(res.status) && waitable) {
+      const canRepeat = attempt < retries && waitable;
+      if (canRepeat && retryStatuses.has(res.status)) {
         await res.body?.cancel().catch(() => undefined);
-        const retryAfterSec = retryAfterMs === undefined ? undefined : retryAfterMs / 1000;
-        await sleep(
-          computeBackoffMs(attempt, retryAfterSec, { baseMs, capMs: RETRY_CAP_MS }),
-          opts.signal,
-        );
-        continue;
+      } else {
+        const error = await errorFromResponse(res);
+        if (!canRepeat || !error.code || !opts.retryCodes?.has(error.code)) throw error;
       }
-      throw await errorFromResponse(res);
+      const retryAfterSec = retryAfterMs === undefined ? undefined : retryAfterMs / 1000;
+      await sleep(computeBackoffMs(attempt, retryAfterSec, { baseMs, capMs: RETRY_CAP_MS }), opts.signal);
     }
   }
 

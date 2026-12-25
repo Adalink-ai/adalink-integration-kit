@@ -14,12 +14,16 @@ export const MEDIA_ERROR_CODES = [
 ] as const;
 
 export type MediaPendingStatus = (typeof MEDIA_PENDING_STATUSES)[number];
-/** Só `completed` tem resultado, e só ele pode ter sido cobrado. */
+/** Só `completed` tem resultado, e só ele é cobrado. */
 export type MediaFinalStatus = (typeof MEDIA_FINAL_STATUSES)[number];
 export type MediaStatus = MediaPendingStatus | MediaFinalStatus;
 export type MediaGenerationErrorCode = (typeof MEDIA_ERROR_CODES)[number];
 
-/** `code` do `AdaflowApiError` nas rotas de mídia. Outros 400, 403, 429 e 503 podem vir sem código próprio. */
+/**
+ * `code` do `AdaflowApiError` nas rotas de mídia. Outros 400, 403, 429 e 503
+ * podem vir sem código próprio: o 403 sem código é flag desligada ou falta de
+ * permissão da pessoa na Adaflow, e a mensagem não serve para distinguir.
+ */
 export type MediaApiErrorCode =
   | 'IDEMPOTENCY_KEY_REQUIRED'
   | 'INSUFFICIENT_CREDITS'
@@ -30,12 +34,15 @@ export type MediaApiErrorCode =
   | 'MEDIA_GENERATION_NOT_FOUND'
   | 'MEDIA_UPLOAD_NOT_FOUND'
   | 'IDEMPOTENCY_KEY_CONFLICT'
+  /** 409 que pode ser repetido, com a MESMA chave. O SDK já repete ao criar. */
+  | 'IDEMPOTENCY_KEY_IN_PROGRESS'
   | 'GENERATION_NOT_CANCELABLE'
   | 'MEDIA_UPLOAD_INVALID'
   | 'REFERENCE_INVALID'
   | 'MODEL_NOT_AVAILABLE'
   | 'UNSUPPORTED_PARAMETER'
-  | 'TOO_MANY_ACTIVE_GENERATIONS';
+  | 'TOO_MANY_ACTIVE_GENERATIONS'
+  | 'MEDIA_UNAVAILABLE';
 
 export type MediaReferenceMode = 'guide' | 'preserve';
 export type MediaReferenceContentType = 'image/png' | 'image/jpeg' | 'image/webp';
@@ -74,7 +81,7 @@ interface CreateMediaParams {
   model?: string;
   /** `true` deixa a plataforma reescrever o prompt. Padrão: `false`. */
   enhancePrompt?: boolean;
-  /** Até 200 caracteres. Volta na resposta e filtra a lista. */
+  /** 1 a 200 caracteres; vazio é recusado com 400. Volta na resposta e filtra a lista. */
   externalId?: string;
 }
 
@@ -133,6 +140,10 @@ interface MediaGenerationBase {
   /** `null` até concluir, e também se o arquivo foi apagado no Adaflow. */
   output: MediaOutput | null;
   error: MediaGenerationError | null;
+  /**
+   * A cobrança já foi registrada? Em `completed` pode vir `false` e virar `true`
+   * depois: não espere por ele nem conclua, pelo `false`, que foi de graça.
+   */
   charged: boolean;
   createdAt: string;
   startedAt: string | null;

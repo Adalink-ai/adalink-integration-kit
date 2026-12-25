@@ -47,14 +47,24 @@ Uma por arquivo em `src/telas/`, registradas em `src/telas/index.ts` com os esta
 
 ### Acabamento
 
-É o que separa uma tela pronta de um formulário em fundo branco.
+É o que separa uma tela pronta de um formulário em fundo branco. O `conferir` mede os três primeiros.
 
-- **Mostre, não liste.** Prazo vira linha do tempo, etapa vira percurso, quantidade vira barra, documento vira o papel. Cada tela de trabalho tem uma parte assim, grande, com dado real; a tabela vem depois.
-- **Três planos.** Fundo do tema, superfície de trabalho sobre ele e um destaque. Tudo no mesmo branco parece inacabado.
-- **Um salto de tamanho.** O que a pessoa veio decidir aparece pelo menos duas vezes maior que o texto do app. O apoio tem 12 px ou mais.
-- **O espaço tem dono.** No computador, a segunda coluna traz o que ajuda a decidir: a prévia, o histórico, o próximo passo. Um nome na esquerda e um botão a mil pixels na direita é linha vazia: aproxime ou ponha dado no meio.
+- **Três planos.** O chão do tema, a superfície de trabalho sobre ele e um destaque. Nenhuma cor passa de 85% da tela.
+- **Um salto de tamanho.** O que a pessoa veio decidir tem perto do dobro da letra do texto (`type="display-3"` ou maior). O título diz a situação, "R$ 20.533,40 em ordens abertas", e não o nome da tela.
+- **Linha sem buraco.** Um nome na esquerda e um botão a mil pixels na direita é linha vazia. Ponha no meio o dado que ajuda a decidir ou estreite a lista e use o lado.
+- **Mostre, não liste.** Prazo vira linha do tempo, etapa vira percurso, quantidade vira barra, documento vira o papel. A tabela vem depois.
 - **Resposta ao toque.** Linha, aba e peça da assinatura mudam no ponteiro, no foco e quando escolhidas, em até 240 ms.
 - **Marca sobre documento fica na margem** ou em linha própria, nunca por cima do texto lido.
+
+### As telas comuns também são do produto
+
+Cadastro, configuração e lista são onde a tela vira genérica. O exemplo tem uma de cada; leia o código antes de fazer a sua.
+
+| Tela | O que fazer | No exemplo |
+| --- | --- | --- |
+| Lista | Uma faixa em cima com o todo em proporção, e uma coluna desenhada com a peça da assinatura em miniatura | `Ordens.tsx` |
+| Cadastro | Campos numa coluna estreita e, ao lado, a consequência: o que vai acontecer com o que foi escrito, mudando a cada escolha | `NovaOrdem.tsx` |
+| Configuração | O efeito da regra desenhado, e os campos do item escolhido ao lado. Nada de lista com "Editar" e "Excluir" em cada linha | `Oficina.tsx` |
 
 ## 4. Limpeza
 

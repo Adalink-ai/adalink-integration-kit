@@ -18,6 +18,12 @@ export interface Servico {
 }
 
 export const DIAS = ["Seg 14", "Ter 15", "Qua 16", "Qui 17", "Sex 18"];
+export const BOXES = [
+  { numero: 1, uso: "Pesados", abre: 7, fecha: 18, responsavel: "Adilson Prates" },
+  { numero: 2, uso: "Pesados", abre: 8, fecha: 17, responsavel: "Jéssica Moura" },
+  { numero: 3, uso: "Elétrica", abre: 8, fecha: 17, responsavel: "Marcos Yamada" },
+  { numero: 4, uso: "Pneus", abre: 8, fecha: 12, responsavel: "Caio Bittencourt" },
+];
 export const HORAS_DA_SEMANA = 45;
 export const AGORA = 21.5;
 

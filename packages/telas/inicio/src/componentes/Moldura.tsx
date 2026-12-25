@@ -8,13 +8,14 @@ import { marca } from "../marca";
 const DESTINOS = [
   { id: "semana", nome: "Semana" },
   { id: "ordens", nome: "Ordens" },
+  { id: "oficina", nome: "Oficina" },
 ];
 
 /** A mesma moldura em toda tela. Barra no topo até sete destinos; passou disso, use SideNav. */
 export function Moldura({ atual, children }: { atual: string; children: ReactNode }) {
   return (
     <AppShell
-      variant="section"
+      variant="wash"
       topNav={
         <TopNav
           label="Navegação principal"

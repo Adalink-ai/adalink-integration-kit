@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { lerCodigo } from "../src/codigo.mjs";
 import { documentoDoCodigo, paginaUnica } from "../src/montar.mjs";
 import { novo } from "../src/novo.mjs";
-import { conferirCodigo, conferirEstados, conferirExemplo, juntarRepetidas } from "../src/regras.mjs";
+import { conferirAcabamento, conferirCodigo, conferirEstados, conferirExemplo, juntarRepetidas } from "../src/regras.mjs";
 
 const inicio = fileURLToPath(new URL("../inicio", import.meta.url));
 const pastas = [];
@@ -69,6 +69,15 @@ describe("regras do código", () => {
   it("junta a mesma falta de várias telas numa linha", () => {
     const faltas = [{ onde: "a, claro", falta: "x" }, { onde: "b, claro", falta: "y" }, { onde: "a, escuro", falta: "x" }];
     expect(juntarRepetidas(faltas)).toEqual(["a, claro e mais 1: x", "b, claro: y"]);
+  });
+
+  it("acusa tela de uma cor só, sem salto de letra e com linhas vazias", () => {
+    const boa = { fundo: 0.6, letras: [[14, 500], [12, 200], [29, 20]], vaos: [0, 300, 600] };
+    expect(conferirAcabamento(boa)).toEqual([]);
+    expect(conferirAcabamento({ ...boa, fundo: 0.98 })[0]).toMatch(/98% da tela/);
+    expect(conferirAcabamento({ ...boa, letras: [[15, 500], [27, 20]] })[0]).toMatch(/maior letra tem 27 px e o texto 15/);
+    expect(conferirAcabamento({ ...boa, letras: [[12, 500], [14, 400], [24, 20]] })[0]).toMatch(/o texto 14/);
+    expect(conferirAcabamento({ ...boa, vaos: [700, 650, 766] })[0]).toMatch(/3 linhas com um vão de até 766 px/);
   });
 
   it("pede vazio, carregando e erro em algum lugar", () => {

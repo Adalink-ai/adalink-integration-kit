@@ -6,15 +6,45 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { pixel, proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useState } from "react";
 import { Moldura } from "../componentes/Moldura";
-import { reais, SERVICOS, type Servico, SITUACOES } from "../dados";
+import { AGORA, HORAS_DA_SEMANA, reais, SERVICOS, type Servico, type Situacao, SITUACOES } from "../dados";
 
 type Linha = Servico & Record<string, unknown>;
+
+const parte = (horas: number) => `${(horas / HORAS_DA_SEMANA) * 100}%`;
+
+/** A mesma semana da tela inicial em uma linha: a tabela mostra quando, sem abrir a ordem. */
+function Trecho({ servico: s }: { servico: Servico }) {
+  return (
+    <span className="trecho" aria-hidden="true">
+      <span data-situacao={s.situacao} style={{ insetInlineStart: parte(s.inicio), width: parte(s.duracao) }} />
+      <i style={{ insetInlineStart: parte(AGORA) }} />
+    </span>
+  );
+}
+
+const ABERTAS: Situacao[] = ["atrasado", "peca", "andamento", "marcado"];
+const totalDe = (situacao: Situacao) => SERVICOS.filter((s) => s.situacao === situacao).reduce((soma, s) => soma + s.valor, 0);
+
+/** Onde está o dinheiro aberto: a largura de cada parte é o valor dela. */
+function ValorAberto() {
+  return (
+    <ul className="valor-aberto">
+      {ABERTAS.map((s) => (
+        <li key={s} data-situacao={s} style={{ flexGrow: totalDe(s) }}>
+          <Text type="supporting" color="inherit">{SITUACOES[s].nome}</Text>
+          <strong>{reais(totalDe(s))}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const COLUNAS: TableColumn<Linha>[] = [
   {
@@ -28,7 +58,8 @@ const COLUNAS: TableColumn<Linha>[] = [
     ),
   },
   { key: "placa", header: "Placa", width: pixel(120), renderCell: (s) => <Text hasTabularNumbers>{s.placa}</Text> },
-  { key: "servico", header: "Serviço", width: proportional(2) },
+  { key: "servico", header: "Serviço", width: proportional(1) },
+  { key: "semana", header: "Na semana", width: proportional(1), renderCell: (s) => <Trecho servico={s} /> },
   { key: "mecanico", header: "Mecânico", width: proportional(1) },
   {
     key: "situacao",
@@ -57,7 +88,7 @@ function Ordens({ buscaInicial = "" }: { buscaInicial?: string }) {
     <Moldura atual="ordens">
       <VStack gap={5}>
         <div className="cabecalho">
-          <Heading level={1}>Ordens de serviço</Heading>
+          <Heading level={1} type="display-3">{reais(ABERTAS.reduce((soma, s) => soma + totalDe(s), 0))} em ordens abertas</Heading>
           <HStack gap={3} align="center" wrap="wrap">
             <SegmentedControl label="Quais ordens mostrar" value={recorte} onChange={setRecorte}>
               <SegmentedControlItem value="abertas" label="Abertas" />
@@ -76,7 +107,22 @@ function Ordens({ buscaInicial = "" }: { buscaInicial?: string }) {
             />
           </HStack>
         </div>
-        <Table
+        <ValorAberto />
+        <div className="superficie so-celular">
+          <List hasDividers>
+            {linhas.map((s) => (
+              <ListItem
+                key={s.ordem}
+                label={`${s.placa}, ${s.servico.toLowerCase()}`}
+                description={<><Text type="supporting">{SITUACOES[s.situacao].nome}. {s.previsao}. {reais(s.valor)}</Text><Trecho servico={s} /></>}
+                onClick={() => ir("semana")}
+              />
+            ))}
+          </List>
+          {linhas.length === 0 && <EmptyState title={`Nenhuma ordem com "${busca}"`} description="Confira a placa ou procure também nas ordens prontas." />}
+        </div>
+        <div className="superficie tabela so-computador">
+          <Table
           data={linhas}
           columns={COLUNAS}
           idKey="ordem"
@@ -90,6 +136,7 @@ function Ordens({ buscaInicial = "" }: { buscaInicial?: string }) {
             />
           }
         />
+        </div>
       </VStack>
     </Moldura>
   );

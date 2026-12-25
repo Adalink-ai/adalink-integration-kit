@@ -1,16 +1,18 @@
 import { Text } from "@astryxdesign/core/Text";
-import { AGORA, DIAS, HORAS_DA_SEMANA, type Servico, SITUACOES } from "../dados";
+import { AGORA, BOXES, DIAS, HORAS_DA_SEMANA, type Servico, SITUACOES } from "../dados";
 
-const BOXES = [
-  { numero: 1, uso: "Pesados" },
-  { numero: 2, uso: "Pesados" },
-  { numero: 3, uso: "Elétrica" },
-  { numero: 4, uso: "Pneus" },
-];
 const parte = (horas: number) => `${(horas / HORAS_DA_SEMANA) * 100}%`;
 
+/** Onde a ordem que está sendo escrita vai cair. */
+export interface Encaixe {
+  box: number;
+  inicio: number;
+  duracao: number;
+  nome: string;
+}
+
 /** A assinatura do produto: a semana inteira, com o tamanho de cada serviço nas horas que ele leva. */
-export function SemanaDosBoxes({ servicos, aoAbrir }: { servicos: Servico[]; aoAbrir: (s: Servico) => void }) {
+export function SemanaDosBoxes({ servicos, aoAbrir, encaixe }: { servicos: Servico[]; aoAbrir: (s: Servico) => void; encaixe?: Encaixe }) {
   return (
     <div className="semana" role="region" aria-label="Semana dos boxes" tabIndex={0}>
       <div className="semana-grade">
@@ -49,6 +51,11 @@ export function SemanaDosBoxes({ servicos, aoAbrir }: { servicos: Servico[]; aoA
                     <span className="resumo">{s.servico}</span>
                   </button>
                 ))}
+              {encaixe?.box === box.numero && (
+                <span className="encaixe" style={{ insetInlineStart: parte(encaixe.inicio), width: parte(encaixe.duracao) }}>
+                  <span className="placa">{encaixe.nome}</span>
+                </span>
+              )}
               <span className="agora" style={{ insetInlineStart: parte(AGORA) }} />
             </div>
           </div>

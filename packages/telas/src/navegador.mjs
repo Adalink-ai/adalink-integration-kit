@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { juntarRepetidas } from "./regras.mjs";
+import { conferirAcabamento, juntarRepetidas } from "./regras.mjs";
 
 const CAMINHOS = [
   process.env.CHROME_PATH,
@@ -95,6 +95,7 @@ function medirPagina() {
     const chao = fundo(el);
     const [a, b] = [luz(sobre(rgba(estilo.color), chao).slice(0, 3)), luz(chao.slice(0, 3))].sort((x, y) => y - x);
     const razao = (a + 0.05) / (b + 0.05);
+    if (/hidden|clip/.test(estilo.overflowX) && estilo.textOverflow !== "ellipsis" && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1) faltas.push(`"${el.textContent.trim().slice(0, 40)}" está cortado`);
     const tamanho = Number.parseFloat(estilo.fontSize);
     const minimo = tamanho >= 24 || (tamanho >= 18.66 && Number(estilo.fontWeight) >= 700) ? 3 : 4.5;
     if (razao < minimo) faltas.push(`contraste ${razao.toFixed(1)} em "${texto.slice(0, 40)}", precisa de ${minimo}`);
@@ -115,6 +116,62 @@ function medirPagina() {
   const letra = getComputedStyle(document.querySelector("h1") ?? document.body).fontFamily.split(",")[0].replace(/["']/g, "").trim();
   if (![...document.fonts].some((f) => f.family.replace(/["']/g, "") === letra && f.status === "loaded")) faltas.push(`a letra "${letra}" não carregou; importe em src/marca.ts`);
   return [...new Set(faltas)];
+}
+
+/** Roda dentro da página: os números que separam uma tela pronta de um formulário em fundo branco. */
+function medirAcabamento() {
+  const visivel = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const chao = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const { backgroundColor: cor, backgroundImage } = getComputedStyle(e);
+      if (backgroundImage !== "none") return "desenho";
+      if (!/[,/] ?0\)$|transparent/.test(cor)) return cor;
+    }
+    return "sem cor";
+  };
+  const pontos = new Map();
+  let total = 0;
+  for (let y = 12; y < window.innerHeight; y += 24) {
+    for (let x = 12; x < window.innerWidth; x += 24) {
+      const cor = chao(document.elementFromPoint(x, y) ?? document.body);
+      pontos.set(cor, (pontos.get(cor) ?? 0) + 1);
+      total += 1;
+    }
+  }
+  const letras = new Map();
+  const textos = document.createTreeWalker(document.getElementById("raiz"), NodeFilter.SHOW_TEXT);
+  while (textos.nextNode()) {
+    const texto = textos.currentNode.textContent.trim();
+    const el = textos.currentNode.parentElement;
+    if (!texto || !visivel(el)) continue;
+    const tamanho = Number.parseFloat(getComputedStyle(el).fontSize);
+    letras.set(tamanho, (letras.get(tamanho) ?? 0) + texto.length);
+  }
+  const vaos = [];
+  for (const linha of document.querySelectorAll("li, tbody tr, [role=row], [role=listitem]")) {
+    if (!visivel(linha) || linha.closest("nav, header, [role=navigation]")) continue;
+    const caixas = [];
+    for (const el of linha.querySelectorAll("*")) {
+      if (!visivel(el)) continue;
+      const estilo = getComputedStyle(el);
+      const pintado = !/[,/] ?0\)$|transparent/.test(estilo.backgroundColor) && !el.matches("td, th");
+      if (pintado || el.matches("button, a, input, svg, img") || Number.parseFloat(estilo.borderInlineStartWidth) > 0) caixas.push(el.getBoundingClientRect());
+      for (const no of el.childNodes) {
+        if (no.nodeType !== 3 || !no.textContent.trim()) continue;
+        const trecho = document.createRange();
+        trecho.selectNodeContents(no);
+        caixas.push(...trecho.getClientRects());
+      }
+    }
+    let fim = Number.POSITIVE_INFINITY;
+    let vao = 0;
+    for (const c of caixas.filter(({ width }) => width > 1).sort((a, b) => a.left - b.left)) {
+      vao = Math.max(vao, c.left - fim);
+      fim = fim === Number.POSITIVE_INFINITY ? c.right : Math.max(fim, c.right);
+    }
+    vaos.push(Math.round(vao));
+  }
+  return { fundo: Math.max(...pontos.values()) / total, letras: [...letras], vaos };
 }
 
 const VISOES = [
@@ -146,8 +203,9 @@ export async function conferirNoNavegador(pronto, fotos) {
       await assentar(pagina);
       return { pagina, erros };
     };
-    const registrar = async ({ pagina, erros }, visao, nome, fullPage) => {
+    const registrar = async ({ pagina, erros }, visao, nome, { fullPage = false, trabalho = false } = {}) => {
       const medidas = await pagina.evaluate(medirPagina).catch((e) => [String(e.message)]);
+      if (trabalho) medidas.push(...conferirAcabamento(await pagina.evaluate(medirAcabamento)));
       await pagina.screenshot({ path: join(fotos, `${nome}-${visao.nome}.png`), fullPage });
       faltas.push(...[...erros.splice(0), ...medidas].map((falta) => ({ onde: `${nome}, ${visao.nome}`, falta })));
     };
@@ -168,11 +226,14 @@ export async function conferirNoNavegador(pronto, fotos) {
                 await aberta.pagina.evaluate((h) => { window.location.hash = h; }, hash);
                 await assentar(aberta.pagina);
               } else aberta = await abrir(visao, "telas.html", hash);
-              await registrar(aberta, visao, `${tela.id}-${estado.replace(/\s+/g, "-")}`, false);
+              await registrar(aberta, visao, `${tela.id}-${estado.replace(/\s+/g, "-")}`, {
+                // O acabamento se mede uma vez, na tela cheia: vazio, erro e espera são simples de propósito.
+                trabalho: visao.nome === "claro" && estado === tela.estados[0],
+              });
             }
           }
         })(),
-        (async () => registrar(await abrir(visao, "design-system.html", visao.modo), visao, "design-system", true))(),
+        (async () => registrar(await abrir(visao, "design-system.html", visao.modo), visao, "design-system", { fullPage: true }))(),
       ]),
     );
   } finally {

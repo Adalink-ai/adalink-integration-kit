@@ -59,6 +59,29 @@ export function conferirEstados(telas) {
   return ESTADOS.filter(([, padrao]) => !todos.some((e) => padrao.test(e))).map(([nome]) => `Nenhuma tela mostra o estado ${nome}.`);
 }
 
+const MAIOR_FUNDO = 0.85;
+const SALTO_DE_LETRA = 1.9;
+const MAIOR_VAO = 480;
+
+/** O acabamento em números, na tela cheia do computador. @param {{fundo: number, letras: [number, number][], vaos: number[]}} medida */
+export function conferirAcabamento({ fundo, letras, vaos }) {
+  const faltas = [];
+  if (fundo > MAIOR_FUNDO) {
+    faltas.push(`${Math.round(fundo * 100)}% da tela é de uma cor só; separe o chão, a superfície de trabalho e um destaque (Moldura e .superficie do exemplo)`);
+  }
+  if (letras.length > 0) {
+    const [corpo] = letras.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const base = Math.max(corpo, 14);
+    const maior = Math.max(...letras.map(([tamanho]) => tamanho));
+    if (maior < base * SALTO_DE_LETRA) faltas.push(`a maior letra tem ${Math.round(maior)} px e o texto ${Math.round(base)}; o que a pessoa veio decidir pede perto do dobro (type="display-3" ou maior)`);
+  }
+  const vazias = vaos.filter((v) => v > MAIOR_VAO);
+  if (vazias.length >= 3) {
+    faltas.push(`${vazias.length} linhas com um vão de até ${Math.max(...vazias)} px entre o nome e o resto; ponha no meio o dado que ajuda a decidir ou estreite a lista`);
+  }
+  return faltas;
+}
+
 /** Uma linha por defeito: a mesma falta em trinta telas quase sempre tem uma causa só. @param {{onde: string, falta: string}[]} faltas */
 export function juntarRepetidas(faltas) {
   const lugares = new Map();

@@ -22,14 +22,14 @@ import { Moldura } from "../componentes/Moldura";
 import { SemanaDosBoxes } from "../componentes/SemanaDosBoxes";
 import { DECISOES, EQUIPE, reais, SERVICOS, type Servico, SITUACOES } from "../dados";
 
-function Cabecalho({ resumo }: { resumo?: ReactNode }) {
+function Cabecalho({ titulo = "Semana de 14 a 18 de julho", resumo }: { titulo?: string; resumo?: ReactNode }) {
   return (
     <div className="cabecalho">
       <VStack gap={1}>
-        <Heading level={1}>Semana de 14 a 18 de julho</Heading>
+        <Heading level={1} type="display-3">{titulo}</Heading>
         {resumo}
       </VStack>
-      <Button variant="primary" label="Abrir ordem" icon={<Icon icon={Plus} />} onClick={() => ir("ordens")} />
+      <Button variant="primary" label="Abrir ordem" icon={<Icon icon={Plus} />} onClick={() => ir("nova")} />
     </div>
   );
 }
@@ -41,6 +41,7 @@ export function SemanaCheia() {
     <Moldura atual="semana">
       <VStack gap={6}>
         <Cabecalho
+          titulo="O caminhão da rota de Betim passou 7 h 30 do prazo"
           resumo={
             <dl className="numeros">
               <div><dt>em andamento</dt><dd>2</dd></div>
@@ -52,7 +53,7 @@ export function SemanaCheia() {
         <div className="so-computador">
           <SemanaDosBoxes servicos={SERVICOS} aoAbrir={setAberto} />
         </div>
-        <div className="so-celular">
+        <div className="superficie so-celular">
           <List hasDividers>
             {SERVICOS.filter((s) => s.situacao !== "pronto").map((s) => (
               <ListItem
@@ -66,7 +67,7 @@ export function SemanaCheia() {
           </List>
         </div>
         <div className="duas-colunas">
-          <VStack gap={2}>
+          <VStack gap={2} className="superficie">
             <Heading level={2}>Para resolver hoje</Heading>
             <List hasDividers>
               {DECISOES.map((d) => (
@@ -83,7 +84,7 @@ export function SemanaCheia() {
               ))}
             </List>
           </VStack>
-          <VStack gap={2}>
+          <VStack gap={2} className="superficie">
             <Heading level={2}>Equipe</Heading>
             <List>
               {EQUIPE.map((p) => (
@@ -146,7 +147,7 @@ export function SemanaVazia() {
           title="Nenhum serviço marcado nesta semana"
           description="Abra a primeira ordem e escolha o box. Ela aparece aqui no dia e na hora marcados."
           headingLevel={2}
-          actions={<Button variant="primary" label="Abrir ordem" onClick={() => ir("ordens")} />}
+          actions={<Button variant="primary" label="Abrir ordem" onClick={() => ir("nova")} />}
         />
       </VStack>
     </Moldura>

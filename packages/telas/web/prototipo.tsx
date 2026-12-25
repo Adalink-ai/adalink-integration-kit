@@ -106,7 +106,9 @@ function SoATela({ telas, tema, inicial }: { telas: Tela[]; tema: DefinedTheme; 
   const Conteudo = telas.find((t) => t.id === rota.tela)!.estados[rota.estado]!;
   return (
     <Provedores tema={tema} modo={rota.modo}>
-      <Conteudo key={`${rota.tela}/${rota.estado}`} />
+      <div className="tela-chao">
+        <Conteudo key={`${rota.tela}/${rota.estado}`} />
+      </div>
     </Provedores>
   );
 }

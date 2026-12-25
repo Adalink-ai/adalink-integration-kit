@@ -1,4 +1,6 @@
 html, body, #raiz { height: 100%; margin: 0; }
+/* Tela sem a moldura do app (entrada, página pública) também pisa no fundo do tema. */
+.tela-chao { min-height: 100dvh; background: var(--color-background-body); color: var(--color-text-primary); }
 .bancada { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; background: #d9dadb; color-scheme: light; }
 .bancada[data-modo="dark"] { background: #2b2c2e; }
 .bancada-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px 12px; background: #1b1c1e; color: #f2f2f3; font: 13px/1.4 system-ui, sans-serif; }

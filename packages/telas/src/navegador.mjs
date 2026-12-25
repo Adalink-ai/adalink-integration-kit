@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import { juntarRepetidas } from "./regras.mjs";
 
 const CAMINHOS = [
   process.env.CHROME_PATH,
@@ -65,12 +66,27 @@ function medirPagina() {
   const largura = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth > largura + 1) faltas.push(`a página rola para o lado (${document.documentElement.scrollWidth} px em ${largura})`);
   const vistos = new Set();
+  const desenhados = [];
+  const miudas = new Set();
+  const presoNaTela = (el) => {
+    for (let e = el; e; e = e.parentElement) if (/fixed|sticky|absolute/.test(getComputedStyle(e).position)) return e;
+    return null;
+  };
   const textos = document.createTreeWalker(document.getElementById("raiz"), NodeFilter.SHOW_TEXT);
   while (textos.nextNode()) {
     const texto = textos.currentNode.textContent.trim();
     const el = textos.currentNode.parentElement;
     if (!texto || vistos.has(el) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     vistos.add(el);
+    const trecho = document.createRange();
+    trecho.selectNodeContents(textos.currentNode);
+    const camada = presoNaTela(el);
+    const corpo = Number.parseFloat(getComputedStyle(el).fontSize);
+    for (const l of trecho.getClientRects()) {
+      // A caixa da linha tem folga em cima e embaixo; o que se lê é a faixa do meio, do tamanho da letra.
+      const meio = (l.top + l.bottom) / 2;
+      if (l.width > 1) desenhados.push({ el, texto, camada, x1: l.left, x2: l.right, y1: meio - corpo * 0.36, y2: meio + corpo * 0.36 });
+    }
     const caixa = el.getBoundingClientRect();
     // Nome de campo desligado também fica claro: a exceção de contraste vale para os dois.
     if (doCampoDesligado(el)) continue;
@@ -82,8 +98,19 @@ function medirPagina() {
     const tamanho = Number.parseFloat(estilo.fontSize);
     const minimo = tamanho >= 24 || (tamanho >= 18.66 && Number(estilo.fontWeight) >= 700) ? 3 : 4.5;
     if (razao < minimo) faltas.push(`contraste ${razao.toFixed(1)} em "${texto.slice(0, 40)}", precisa de ${minimo}`);
-    if (tamanho < 11) faltas.push(`letra de ${tamanho} px em "${texto.slice(0, 40)}"`);
+    if (tamanho < 12 && !miudas.has(tamanho)) {
+      miudas.add(tamanho);
+      faltas.push(`letra de ${tamanho} px; o mínimo é 12, ajuste a escala em src/marca.ts`);
+    }
   }
+  desenhados.sort((a, b) => a.y1 - b.y1);
+  desenhados.forEach((a, i) => {
+    for (let j = i + 1; j < desenhados.length && desenhados[j].y1 < a.y2; j += 1) {
+      const b = desenhados[j];
+      const [lado, alto] = [Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1)];
+      if (a.el !== b.el && a.camada === b.camada && lado > 2 && alto > 2) faltas.push(`"${a.texto.slice(0, 30)}" e "${b.texto.slice(0, 30)}" estão um por cima do outro`);
+    }
+  });
   if (document.querySelectorAll("h1").length !== 1) faltas.push(`${document.querySelectorAll("h1").length} títulos principais, precisa de um`);
   const letra = getComputedStyle(document.querySelector("h1") ?? document.body).fontFamily.split(",")[0].replace(/["']/g, "").trim();
   if (![...document.fonts].some((f) => f.family.replace(/["']/g, "") === letra && f.status === "loaded")) faltas.push(`a letra "${letra}" não carregou; importe em src/marca.ts`);
@@ -122,11 +149,11 @@ export async function conferirNoNavegador(pronto, fotos) {
     const registrar = async ({ pagina, erros }, visao, nome, fullPage) => {
       const medidas = await pagina.evaluate(medirPagina).catch((e) => [String(e.message)]);
       await pagina.screenshot({ path: join(fotos, `${nome}-${visao.nome}.png`), fullPage });
-      faltas.push(...[...erros.splice(0), ...medidas].map((f) => `${nome}, ${visao.nome}: ${f}`));
+      faltas.push(...[...erros.splice(0), ...medidas].map((falta) => ({ onde: `${nome}, ${visao.nome}`, falta })));
     };
     const inicio = await abrir(VISOES[0], "telas.html", "");
     telas = (await inicio.pagina.evaluate(() => window.__telas)) ?? [];
-    faltas.push(...inicio.erros);
+    faltas.push(...inicio.erros.map((falta) => ({ onde: "telas.html", falta })));
     await inicio.pagina.close();
 
     // Uma página por visão, que troca de tela pelo endereço: abrir o arquivo de novo a cada foto levava minutos.
@@ -151,5 +178,5 @@ export async function conferirNoNavegador(pronto, fotos) {
   } finally {
     await navegador.close();
   }
-  return { faltas, telas };
+  return { faltas: juntarRepetidas(faltas), telas };
 }

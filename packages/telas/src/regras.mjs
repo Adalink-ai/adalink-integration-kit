@@ -11,6 +11,7 @@ const semComentario = (texto) => texto.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/[^\n]
 export function conferirCodigo(arquivos) {
   const faltas = [];
   const pecas = new Set();
+  const desenhos = new Set();
   let figuras = 0;
   for (const { caminho, texto: original } of arquivos) {
     const texto = semComentario(original);
@@ -18,6 +19,9 @@ export function conferirCodigo(arquivos) {
     const marca = /(^|\/)marca\.tsx?$/.test(caminho);
     for (const m of texto.matchAll(FIGURAS_ASTRYX)) if (!MOLDURA.has(m[1])) pecas.add(m[1]);
     if (texto.includes("@lucasmarkes/hairline")) figuras += 1;
+    for (const m of texto.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']lucide-react["']/g)) {
+      for (const n of m[1].split(",")) if (n.trim() && !/^type\s/.test(n.trim())) desenhos.add(n.trim().split(/\s+as\s+/)[0]);
+    }
     if (!marca) {
       for (const m of texto.matchAll(/#[0-9a-f]{6}\b|\b(?:rgba?|hsla?|oklch)\(/gi)) falta(m.index, `cor escrita à mão (${m[0]}); use uma variável do tema`);
     } else if (LETRA_COMUM.test(texto)) {
@@ -32,6 +36,14 @@ export function conferirCodigo(arquivos) {
   }
   if (pecas.size < 8) faltas.push(`Só ${pecas.size} componentes do Astryx nas telas; use pelo menos 8. Veja: npx astryx component --list`);
   if (figuras === 0) faltas.push("Nenhuma figura da Hairline; ponha uma no estado vazio ou de boas-vindas. Lista em guia/figuras.md");
+  const lista = arquivos.find(({ caminho }) => /(^|\/)design-system\.tsx$/.test(caminho));
+  const mostrados = lista && /export const icones\s*(?::[^=]+)?=\s*\{([^}]*)\}/.exec(semComentario(lista.texto));
+  if (mostrados) {
+    const nomes = mostrados[1].split(/[,:]/).map((n) => n.trim());
+    const fora = [...desenhos].filter((n) => !nomes.includes(n));
+    if (fora.length > 0) faltas.push(`Ícones usados e fora do design system: ${fora.join(", ")}; inclua em \`icones\``);
+    if (desenhos.size < 5) faltas.push(`Só ${desenhos.size} ícones no app; a navegação e as ações que se repetem pedem um conjunto de pelo menos 5`);
+  }
   return faltas;
 }
 
@@ -45,6 +57,13 @@ const ESTADOS = [
 export function conferirEstados(telas) {
   const todos = telas.flatMap((t) => t.estados);
   return ESTADOS.filter(([, padrao]) => !todos.some((e) => padrao.test(e))).map(([nome]) => `Nenhuma tela mostra o estado ${nome}.`);
+}
+
+/** Uma linha por defeito: a mesma falta em trinta telas quase sempre tem uma causa só. @param {{onde: string, falta: string}[]} faltas */
+export function juntarRepetidas(faltas) {
+  const lugares = new Map();
+  for (const { onde, falta } of faltas) lugares.set(falta, [...(lugares.get(falta) ?? []), onde]);
+  return [...lugares].map(([falta, onde]) => `${onde[0]}${onde.length > 1 ? ` e mais ${onde.length - 1}` : ""}: ${falta}`);
 }
 
 /** O exemplo é um ponto de partida: se sobrou, a tela não é do produto pedido. */

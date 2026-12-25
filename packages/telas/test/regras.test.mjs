@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { lerCodigo } from "../src/codigo.mjs";
 import { documentoDoCodigo, paginaUnica } from "../src/montar.mjs";
 import { novo } from "../src/novo.mjs";
-import { conferirCodigo, conferirEstados, conferirExemplo } from "../src/regras.mjs";
+import { conferirCodigo, conferirEstados, conferirExemplo, juntarRepetidas } from "../src/regras.mjs";
 
 const inicio = fileURLToPath(new URL("../inicio", import.meta.url));
 const pastas = [];
@@ -54,6 +54,21 @@ describe("regras do código", () => {
   it("acusa tela sem os componentes do Astryx, sem figura e com letra comum", () => {
     const faltas = conferirCodigo([{ caminho: "src/marca.ts", texto: 'const f = { family: "Inter Variable" };' }]);
     expect(faltas.join("\n")).toMatch(/letra que todo app[\s\S]*Só 0 componentes[\s\S]*Nenhuma figura/);
+  });
+
+  it("acusa ícone fora do design system e conjunto pequeno demais", () => {
+    const comIcones = (usados, mostrados) => [
+      ...tela(`import { ${usados} } from "lucide-react";`),
+      { caminho: "src/design-system.tsx", texto: `export const icones = { ${mostrados} };` },
+    ];
+    expect(conferirCodigo(comIcones("Search, Plus, Clock, Truck, X", "Search, Plus, Clock, Truck, X"))).toEqual([]);
+    expect(conferirCodigo(comIcones("Search, Plus, Clock, Truck, X", "Search, Plus, Clock, Truck"))[0]).toMatch(/fora do design system: X/);
+    expect(conferirCodigo(comIcones("Search", "Search"))[0]).toMatch(/Só 1 ícones/);
+  });
+
+  it("junta a mesma falta de várias telas numa linha", () => {
+    const faltas = [{ onde: "a, claro", falta: "x" }, { onde: "b, claro", falta: "y" }, { onde: "a, escuro", falta: "x" }];
+    expect(juntarRepetidas(faltas)).toEqual(["a, claro e mais 1: x", "b, claro: y"]);
   });
 
   it("pede vazio, carregando e erro em algum lugar", () => {

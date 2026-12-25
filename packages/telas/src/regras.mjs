@@ -62,9 +62,10 @@ export function conferirEstados(telas) {
 const MAIOR_FUNDO = 0.85;
 const SALTO_DE_LETRA = 1.9;
 const MAIOR_VAO = 480;
+const MENOR_ALTURA = 0.4;
 
-/** O acabamento em números, na tela cheia do computador. @param {{fundo: number, letras: [number, number][], vaos: number[]}} medida */
-export function conferirAcabamento({ fundo, letras, vaos }) {
+/** O acabamento em números, na tela cheia do computador. @param {{fundo: number, letras: [number, number][], vaos: number[], alturas: number[]}} medida */
+export function conferirAcabamento({ fundo, letras, vaos, alturas }) {
   const faltas = [];
   if (fundo > MAIOR_FUNDO) {
     faltas.push(`${Math.round(fundo * 100)}% da tela é de uma cor só; separe o chão, a superfície de trabalho e um destaque (Moldura e .superficie do exemplo)`);
@@ -78,6 +79,10 @@ export function conferirAcabamento({ fundo, letras, vaos }) {
   const vazias = vaos.filter((v) => v > MAIOR_VAO);
   if (vazias.length >= 3) {
     faltas.push(`${vazias.length} linhas com um vão de até ${Math.max(...vazias)} px entre o nome e o resto; ponha no meio o dado que ajuda a decidir ou estreite a lista`);
+  }
+  const ocupada = Math.max(...alturas);
+  if (ocupada < MENOR_ALTURA) {
+    faltas.push(`o conteúdo ocupa só ${Math.round(ocupada * 100)}% da altura nas duas metades da tela; traga a peça da assinatura em tamanho grande (Entrada.tsx do exemplo)`);
   }
   return faltas;
 }

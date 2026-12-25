@@ -171,7 +171,23 @@ function medirAcabamento() {
     }
     vaos.push(Math.round(vao));
   }
-  return { fundo: Math.max(...pontos.values()) / total, letras: [...letras], vaos };
+  // Painel de cor com três linhas no meio parece composto e está vazio: vale a altura do que há em cada metade.
+  const metades = [[], []];
+  const anotar = ({ left, width, top, bottom }) => {
+    if (width > 1 && bottom > 0 && top < window.innerHeight) metades[left + width / 2 < window.innerWidth / 2 ? 0 : 1].push([Math.max(top, 0), Math.min(bottom, window.innerHeight)]);
+  };
+  for (const el of document.querySelectorAll("#raiz *")) {
+    if (!visivel(el)) continue;
+    if (el.matches("button, input, svg, img, canvas")) anotar(el.getBoundingClientRect());
+    for (const no of el.childNodes) {
+      if (no.nodeType !== 3 || !no.textContent.trim()) continue;
+      const trecho = document.createRange();
+      trecho.selectNodeContents(no);
+      for (const caixa of trecho.getClientRects()) anotar(caixa);
+    }
+  }
+  const alturas = metades.map((m) => (m.length === 0 ? 0 : (Math.max(...m.map(([, b]) => b)) - Math.min(...m.map(([t]) => t))) / window.innerHeight));
+  return { fundo: Math.max(...pontos.values()) / total, letras: [...letras], vaos, alturas };
 }
 
 const VISOES = [

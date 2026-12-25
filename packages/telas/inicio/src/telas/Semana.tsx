@@ -127,7 +127,7 @@ export function SemanaCheia() {
                     avisar({ body: `Previsão da ${aberto.placa} mudada para hoje, 17:00.` });
                   }}
                 />
-                <Button label="Ver ordem completa" onClick={() => ir("ordens")} />
+                <Button label="Ver ordem completa" onClick={() => ir("ordem")} />
               </HStack>
             </VStack>
           </>

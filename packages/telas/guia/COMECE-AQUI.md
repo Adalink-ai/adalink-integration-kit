@@ -47,24 +47,27 @@ Uma por arquivo em `src/telas/`, registradas em `src/telas/index.ts` com os esta
 
 ### Acabamento
 
-É o que separa uma tela pronta de um formulário em fundo branco. O `conferir` mede os três primeiros.
+É o que separa uma tela pronta de um formulário em fundo branco. O `conferir` mede os quatro primeiros.
 
 - **Três planos.** O chão do tema, a superfície de trabalho sobre ele e um destaque. Nenhuma cor passa de 85% da tela.
 - **Um salto de tamanho.** O que a pessoa veio decidir tem perto do dobro da letra do texto (`type="display-3"` ou maior). O título diz a situação, "R$ 20.533,40 em ordens abertas", e não o nome da tela.
 - **Linha sem buraco.** Um nome na esquerda e um botão a mil pixels na direita é linha vazia. Ponha no meio o dado que ajuda a decidir ou estreite a lista e use o lado.
+- **Tela ocupada.** Um painel de cor com três linhas no meio está vazio. O conteúdo de uma das metades passa de 40% da altura.
 - **Mostre, não liste.** Prazo vira linha do tempo, etapa vira percurso, quantidade vira barra, documento vira o papel. A tabela vem depois.
 - **Resposta ao toque.** Linha, aba e peça da assinatura mudam no ponteiro, no foco e quando escolhidas, em até 240 ms.
 - **Marca sobre documento fica na margem** ou em linha própria, nunca por cima do texto lido.
 
 ### As telas comuns também são do produto
 
-Cadastro, configuração e lista são onde a tela vira genérica. O exemplo tem uma de cada; leia o código antes de fazer a sua.
+Entrada, detalhe, cadastro, configuração e lista são onde a tela vira genérica. O exemplo tem uma de cada; leia o código antes de fazer a sua.
 
 | Tela | O que fazer | No exemplo |
 | --- | --- | --- |
+| Entrada | A peça da assinatura em tamanho grande, com dado de verdade, e uma frase que diz o que a pessoa passa a saber. Nada de metade da tela em cor lisa | `Entrada.tsx` |
+| Detalhe | O título é a situação, não o nome da coisa. O caminho até aqui desenhado, e a decisão com o efeito de cada saída | `Ordem.tsx` |
 | Lista | Uma faixa em cima com o todo em proporção, e uma coluna desenhada com a peça da assinatura em miniatura | `Ordens.tsx` |
 | Cadastro | Campos numa coluna estreita e, ao lado, a consequência: o que vai acontecer com o que foi escrito, mudando a cada escolha | `NovaOrdem.tsx` |
-| Configuração | O efeito da regra desenhado, e os campos do item escolhido ao lado. Nada de lista com "Editar" e "Excluir" em cada linha | `Oficina.tsx` |
+| Configuração | O efeito da regra desenhado, e os campos do item escolhido ao lado. Nada de lista com "Editar" e "Excluir" em cada linha. A lista de escolha ao lado é `SideNav` ou `RadioList`, alinhada à esquerda, e não botões | `Oficina.tsx` |
 
 ## 4. Limpeza
 

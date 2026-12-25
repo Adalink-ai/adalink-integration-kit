@@ -72,11 +72,12 @@ describe("regras do código", () => {
   });
 
   it("acusa tela de uma cor só, sem salto de letra e com linhas vazias", () => {
-    const boa = { fundo: 0.6, letras: [[14, 500], [12, 200], [29, 20]], vaos: [0, 300, 600] };
+    const boa = { fundo: 0.6, letras: [[14, 500], [12, 200], [29, 20]], vaos: [0, 300, 600], alturas: [0.3, 0.8] };
     expect(conferirAcabamento(boa)).toEqual([]);
     expect(conferirAcabamento({ ...boa, fundo: 0.98 })[0]).toMatch(/98% da tela/);
     expect(conferirAcabamento({ ...boa, letras: [[15, 500], [27, 20]] })[0]).toMatch(/maior letra tem 27 px e o texto 15/);
     expect(conferirAcabamento({ ...boa, letras: [[12, 500], [14, 400], [24, 20]] })[0]).toMatch(/o texto 14/);
+    expect(conferirAcabamento({ ...boa, alturas: [0.29, 0.13] })[0]).toMatch(/só 29% da altura/);
     expect(conferirAcabamento({ ...boa, vaos: [700, 650, 766] })[0]).toMatch(/3 linhas com um vão de até 766 px/);
   });
 

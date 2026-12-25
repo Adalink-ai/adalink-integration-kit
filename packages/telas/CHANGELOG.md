@@ -1,5 +1,11 @@
 # @adaflow/telas
 
+## 0.2.0
+
+### Minor Changes
+
+- 8c0a833: O conferir mede o acabamento da tela cheia: uma cor só ocupando tudo, letra sem salto de tamanho e linha com vão. O exemplo ganha três planos e as telas de cadastro e de configuração, e o guia mostra como tirar as telas comuns do genérico.
+
 ## 0.1.2
 
 ### Patch Changes

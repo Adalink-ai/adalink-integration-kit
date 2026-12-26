@@ -43,6 +43,7 @@ mudanças com `claude plugin validate .`.
 | [`packages/create-adaflow-app`](./packages/create-adaflow-app) | [`create-adaflow-app`](./packages/create-adaflow-app/README.md) — CLI que cria um app integrado a partir dos templates |
 | [`packages/mcp`](./packages/mcp) | [`@adaflow/mcp`](./packages/mcp/README.md) — servidor MCP (stdio) sobre o SDK, usado pelo plugin do Claude Code |
 | [`.claude-plugin/`](./.claude-plugin) + [`commands/`](./commands) | Manifesto do plugin `adaflow`, marketplace `adalink` e comandos `/adaflow:*` |
+| [`packages/telas`](./packages/telas) | [`@adaflow/telas`](./packages/telas/README.md): design system e protótipo das telas de um app, com Astryx, Hairline, Hallmark e Unslop já montados e conferência automática |
 | [`packages/cli`](./packages/cli) | [`@adaflow/cli`](./packages/cli/README.md) — binário `adaflow`; instala e atualiza as skills nos projetos (`adaflow skills add\|update\|list`) |
 | [`connect/`](./connect/README.md) | Adaflow Connect: spec OpenAPI pública, guia da [Base44](./connect/base44/README.md) com a Backend Function, [MCP remoto](./connect/mcp/README.md) e [blocos para o v0](./connect/v0/README.md) |
 | [`templates/nextjs`](./templates/nextjs) | Modelo Next.js no [padrão Adalink](./docs/PADRAO-APPS.md): sessão só no servidor, RLS por organização, fila de saída com worker, webhook, gates e CI. Criado por [`create-adaflow-app`](#templates) |

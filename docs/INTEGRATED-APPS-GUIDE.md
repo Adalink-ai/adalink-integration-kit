@@ -979,7 +979,7 @@ e afins.
 | Avisar uma pessoa pelo sino e por e-mail, inclusive de madrugada | `POST /v1/app-notifications` (6.3) | `app.notify` | app token | `notifications:send` |
 | Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | `governance.track`, com `actorType: "system"` | sessão `sso-app` ou app token | `audit.ingest` |
 | Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | `app.current` | sessão `sso-app` | `apps:current` |
-| Gerar imagem ou vídeo (**ainda fora da homolog**) | `/v1/integrated-apps/media` (6.6) | `media.*` | sessão `sso-app` | `media:own-app` |
+| Gerar imagem ou vídeo | `/v1/integrated-apps/media` (6.6) | `media.*` | sessão `sso-app` | `media:own-app` |
 
 Quem já estava logado antes de um escopo existir recebe `403 SCOPE_REQUIRED`: a pessoa precisa entrar
 de novo.
@@ -1217,8 +1217,7 @@ com a sessão `sso-app` da pessoa e sem parâmetro nenhum:
 
 ### 6.6 Imagem e vídeo
 
-> **Ainda não disponível.** As rotas dependem de uma PR da plataforma e não estão em homologação nem
-> em produção. Depois dela, cada organização ainda precisa do módulo `module.creative-studio` e das flags
+> **Disponível na homolog; na produção, só depois da próxima promoção da plataforma.** Cada organização ainda precisa do módulo `module.creative-studio` e das flags
 > `creative-studio.integrated-apps` (nasce **desligada**) e `creative-studio.image` ou
 > `creative-studio.video`. O ambiente precisa de `JWT_AUTHORIZED_PARTY_ENABLED` ligada.
 

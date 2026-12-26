@@ -877,6 +877,20 @@ Pontos importantes:
 - Fontes externas (Google Drive, etc.) podem abastecer o repositório de forma
   contínua via `/v1/repositories/:id/sources` — fora do escopo deste guia.
 
+#### Só guardar o arquivo, sem ler
+
+App que usa a plataforma como armazenamento envia `skipIndexing: true` no
+`POST /v1/documents/presign` **e** no `POST /v1/documents/confirm`: o arquivo fica guardado, sem extração
+nem indexação. No SDK, `documents.upload({ ..., skipIndexing: true })` faz os dois.
+Só nesse envio, e sem `projectId`, entram também `image/heic`, `image/heif`, `audio/aac` e
+`application/x-step` (IFC). A plataforma não lê esses tipos: não há texto, transcrição nem busca, e
+reprocessar não muda isso. Em qualquer outro envio eles continuam recusados com `415`.
+
+O arquivo sem projeto pode ser aberto por qualquer pessoa da organização que tenha o id. Se o app tem
+permissões próprias, confira-as antes de pedir a URL e não mande o id ao navegador.
+
+> HEIC, HEIF, AAC e IFC dependem de mudança na plataforma ainda não publicada; até lá, `415`.
+
 ### 4.3 Vincular ao especialista (fechar o ciclo do RAG)
 
 ```bash

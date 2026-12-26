@@ -63,6 +63,11 @@ export interface PresignDocumentParams {
   spaceId?: string;
   /** Chamado pela plataforma ao fim da ingestão. */
   ingestWebhookUrl?: string;
+  /**
+   * Só guardar, sem extrair nem indexar. Sem `spaceId`, a plataforma aceita também
+   * HEIC, HEIF, AAC e IFC. Repita o valor no `confirm`; `upload` já faz isso.
+   */
+  skipIndexing?: boolean;
 }
 
 export interface PresignedDocumentUpload {
@@ -85,7 +90,6 @@ export interface ConfirmDocumentParams {
 export interface UploadDocumentFileParams extends Omit<PresignDocumentParams, 'fileSize'> {
   /** Conteúdo; o tamanho é derivado daqui. */
   data: Uint8Array | ArrayBuffer | Blob;
-  skipIndexing?: boolean;
 }
 
 export interface ListDocumentsQuery {
@@ -290,7 +294,7 @@ export class DocumentsResource {
    * continua assíncrona depois do retorno; use `waitUntilProcessed`.
    */
   async upload(params: UploadDocumentFileParams, options?: CallOptions): Promise<AdaflowDocument> {
-    const { data, skipIndexing, ...presignParams } = params;
+    const { data, ...presignParams } = params;
     const fileSize = byteLength(data);
     if (fileSize === 0) throw new Error('Arquivo vazio: nada a enviar.');
     if (fileSize > MAX_DOCUMENT_UPLOAD_BYTES) {
@@ -311,7 +315,7 @@ export class DocumentsResource {
         `Falha no upload para o storage (HTTP ${put.status}). O documento NÃO foi confirmado — tente novamente.`,
       );
     }
-    return this.confirm(presigned.fileId, { spaceId: presignParams.spaceId, skipIndexing }, options);
+    return this.confirm(presigned.fileId, { spaceId: presignParams.spaceId, skipIndexing: presignParams.skipIndexing }, options);
   }
 
   /** Importa um arquivo de uma conexão (Drive, OneDrive...) sem baixar no app. */

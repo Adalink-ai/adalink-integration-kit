@@ -1,5 +1,12 @@
 # @adaflow/connect-v0
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [42345bc]
+  - @adaflow/sdk@0.12.0
+
 ## 0.0.3
 
 ### Patch Changes

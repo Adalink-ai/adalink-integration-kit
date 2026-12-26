@@ -1,5 +1,12 @@
 # adaflow-template-nextjs
 
+## 0.1.14
+
+### Patch Changes
+
+- Updated dependencies [42345bc]
+  - @adaflow/sdk@0.12.0
+
 ## 0.1.13
 
 ### Patch Changes

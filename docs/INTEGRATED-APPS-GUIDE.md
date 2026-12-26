@@ -889,7 +889,7 @@ reprocessar não muda isso. Em qualquer outro envio eles continuam recusados com
 O arquivo sem projeto pode ser aberto por qualquer pessoa da organização que tenha o id. Se o app tem
 permissões próprias, confira-as antes de pedir a URL e não mande o id ao navegador.
 
-> HEIC, HEIF, AAC e IFC dependem de mudança na plataforma ainda não publicada; até lá, `415`.
+> HEIC, HEIF, AAC e IFC já entraram na homologação. Em produção, até a publicação de lá, `415`.
 
 ### 4.3 Vincular ao especialista (fechar o ciclo do RAG)
 

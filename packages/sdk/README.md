@@ -1,8 +1,7 @@
 # @adaflow/sdk
 
 SDK Node/TypeScript oficial para integração com a plataforma Adaflow.
-Client tipado sobre o API Gateway: chat OpenAI-compatible (genérico e
-especialista), agentes autônomos, repositórios de conhecimento, SSO handoff e
+Client tipado sobre o API Gateway: conversa com especialistas, agentes autônomos, repositórios de conhecimento, SSO handoff e
 billing. Zero dependências de runtime — usa `fetch` nativo (Node ≥ 18.17 ou
 browser).
 
@@ -182,15 +181,13 @@ As pontas do fluxo continuam disponíveis soltas (`buildHandoffUrl`,
 `consumeSsoToken`) — mas o tratamento manual de 401 é fácil de errar (loop
 infinito de redirect); prefira `createSsoSession`.
 
-## Chat (genérico e especialista)
+## Conversa com especialista
+
+> **Modelo direto mudou de SDK.** Para classificar, extrair, resumir ou gerar texto
+> com um modelo do catálogo, use o `@adaflow/router-sdk`. Aqui a chamada ainda
+> funciona, mas está obsoleta. Troca passo a passo no [guia de migração](../../docs/MIGRACAO-ROUTER.md).
 
 ```ts
-// Genérico: <gatewayId> do catálogo
-const { content } = await client.chat.create({
-  model: 'anthropic/claude-haiku-4.5',
-  messages: [{ role: 'user', content: 'Classifique: "adorei o produto"' }],
-});
-
 // Especialista: assistant:<uuid> — prompt, skills, conectores, tools MCP e
 // governança valem, e a base de conhecimento também, com o RAG do especialista ligado
 const result = await client.chat.create({
@@ -207,7 +204,7 @@ const followUp = await client.chat.create({
 
 // Streaming — includeUsage pede o chunk final (choices: []) com o usage do turno
 const stream = await client.chat.stream({
-  model: 'anthropic/claude-haiku-4.5',
+  model: 'assistant:0198c9a1-...',
   messages,
   includeUsage: true,
 });
@@ -215,9 +212,6 @@ for await (const chunk of stream) {
   process.stdout.write(chunk.choices[0]?.delta.content ?? '');
   if (chunk.usage) console.log(chunk.usage.total_tokens);
 }
-
-// Catálogo de modelos
-const models = await client.chat.models();
 ```
 
 ### Objeto no formato do seu schema
@@ -231,7 +225,7 @@ parcial. O PDF e a imagem vão na última mensagem `user`:
 import { pdfPart } from '@adaflow/sdk';
 
 const { data } = await client.chat.createObject<{ vencimento: string | null }>({
-  model: 'anthropic/claude-haiku-4.5',
+  model: 'assistant:0198c9a1-...',
   name: 'documento',
   schema: {
     type: 'object',
@@ -250,7 +244,10 @@ const { data } = await client.chat.createObject<{ vencimento: string | null }>({
 
 O tipo `T` é uma promessa sua: valide o conteúdo (datas, valores) antes de gravar.
 
-### Ferramentas executadas pelo app
+### Ferramentas executadas pelo app (obsoleto)
+
+> Use `tools` no `@adaflow/router-sdk`. Para um especialista, exponha a ferramenta
+> como servidor MCP.
 
 Só com modelo do catálogo e sem `chatId`. `result.toolCalls` traz as chamadas; o
 app executa, acrescenta a mensagem do modelo e uma `role: 'tool'` por chamada, e

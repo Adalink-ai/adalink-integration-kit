@@ -78,12 +78,17 @@ export interface ChatTool {
 
 export type ChatToolChoice = 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
 
+/** `model` de um especialista do Adaflow. */
+export type AssistantModel = `assistant:${string}`;
+
 export interface ChatParams {
   /**
-   * `<gatewayId>` do catálogo (ex.: `anthropic/claude-haiku-4.5`) para chamada
-   * genérica, ou `assistant:<uuid>` para conversar com um especialista
-   * (skills, conectores, tools MCP e governança do especialista valem; a base
-   * de conhecimento é consultada quando ele está com RAG ligado).
+   * `assistant:<uuid>` para conversar com um especialista (skills, conectores,
+   * tools MCP e governança do especialista valem; a base de conhecimento é
+   * consultada quando ele está com RAG ligado).
+   *
+   * Id do catálogo (ex.: `anthropic/claude-haiku-4.5`) ainda funciona, mas está
+   * obsoleto: modelo direto passa pelo `@adaflow/router-sdk`.
    */
   model: string;
   messages: ChatMessage[];
@@ -110,10 +115,15 @@ export interface ChatParams {
   /**
    * Ferramentas que o APP executa. Só com modelo do catálogo e sem `chatId`:
    * com `assistant:<uuid>` as ferramentas são as do especialista.
+   * @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`.
    */
   tools?: ChatTool[];
+  /** @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`. */
   toolChoice?: ChatToolChoice;
-  /** `false` limita a uma chamada de ferramenta por resposta. */
+  /**
+   * `false` limita a uma chamada de ferramenta por resposta.
+   * @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`.
+   */
   parallelToolCalls?: boolean;
   /**
    * Marca do app na mensagem (até 16 pares; chave até 64 e valor até 512
@@ -250,7 +260,12 @@ function toBody(params: ChatParams, stream: boolean): Record<string, unknown> {
 }
 
 /**
- * Chat via API OpenAI-compatible (`/v1/openai`) — genérico ou especialista.
+ * Conversa com especialistas (`assistant:<uuid>`), pela API `/v1/openai`.
+ *
+ * Modelo do catálogo ainda funciona aqui, mas está obsoleto: use o
+ * `@adaflow/router-sdk`. O editor avisa quando o tipo de `model` não é
+ * `assistant:...`; se o seu valor vem de uma `string` comum, tipe como
+ * `AssistantModel`.
  *
  * Aceita texto, imagem e PDF, saída estruturada e ferramentas do app. PDF,
  * imagem por URL e `tools` dependem da versão da plataforma: num ambiente
@@ -259,7 +274,10 @@ function toBody(params: ChatParams, stream: boolean): Record<string, unknown> {
 export class ChatResource {
   constructor(private readonly http: HttpTransport) {}
 
-  /** Completion não-stream. */
+  /** Resposta inteira de um especialista. */
+  create(params: ChatParams & { model: AssistantModel }, options?: CallOptions): Promise<ChatResult>;
+  /** @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`. */
+  create(params: ChatParams, options?: CallOptions): Promise<ChatResult>;
   async create(params: ChatParams, options?: CallOptions): Promise<ChatResult> {
     const res = await this.http.request(CHAT_PATH, {
       ...options,
@@ -281,6 +299,9 @@ export class ChatResource {
    * valida o JSON; resposta cortada por `maxTokens` ou filtrada chega sem
    * validação, e por isso vira `ChatObjectError` em vez de dado parcial.
    */
+  createObject<T>(params: ChatObjectParams & { model: AssistantModel }, options?: CallOptions): Promise<ChatObjectResult<T>>;
+  /** @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`. */
+  createObject<T>(params: ChatObjectParams, options?: CallOptions): Promise<ChatObjectResult<T>>;
   async createObject<T>(params: ChatObjectParams, options?: CallOptions): Promise<ChatObjectResult<T>> {
     const { name, schema, ...rest } = params;
     const { completion, content, chatId } = await this.create(
@@ -301,7 +322,10 @@ export class ChatResource {
     }
   }
 
-  /** Completion em streaming — itere os chunks; termina no `[DONE]`. */
+  /** Resposta de um especialista em streaming: itere os chunks; termina no `[DONE]`. */
+  stream(params: ChatParams & { model: AssistantModel }, options?: CallOptions): Promise<ChatStream>;
+  /** @deprecated Modelo direto passa pelo Adalink AI Router: use `@adaflow/router-sdk`. */
+  stream(params: ChatParams, options?: CallOptions): Promise<ChatStream>;
   async stream(params: ChatParams, options?: CallOptions): Promise<ChatStream> {
     const res = await this.http.request(CHAT_PATH, {
       ...options,
@@ -323,7 +347,10 @@ export class ChatResource {
     return stream;
   }
 
-  /** Modelos do catálogo curado, no shape OpenAI. */
+  /**
+   * Modelos do catálogo curado, no shape OpenAI.
+   * @deprecated Use `router.models.list()` do `@adaflow/router-sdk`.
+   */
   async models(options?: CallOptions): Promise<Array<{ id: string; object: string; owned_by: string }>> {
     const body = await this.http.requestJson<{ data: Array<{ id: string; object: string; owned_by: string }> }>(
       '/v1/openai/models',

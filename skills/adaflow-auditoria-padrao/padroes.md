@@ -180,7 +180,7 @@ plataforma, que é o mais novo.
 - **Referência:** `adalink-integration-kit/README.md`
 
 ### INT-13 · Nomes das variáveis de integração · O (decidido em 18/12/2026)
-- **Regra:** todas com prefixo `ADAFLOW_` e só no servidor:
+- **Regra:** todas com prefixo `ADAFLOW_` (as do Router, com `ADALINK_ROUTER_`) e só no servidor:
 
   | Variável | Uso | Segredo |
   |---|---|---|
@@ -193,6 +193,8 @@ plataforma, que é o mais novo.
   | `ADAFLOW_SSO_REDIRECT_HOSTS` | hosts aceitos no retorno do repasse, por vírgula | não |
   | `ADAFLOW_SESSION_SECRET` | sela o cookie da sessão de 7 dias (32+ caracteres) | sim |
   | `ADAFLOW_SPECIALIST_ID` | especialista padrão, quando o app usa um | não |
+  | `ADALINK_ROUTER_API_KEY` | chave do Router, quando o app chama modelo direto (nome que o SDK lê) | sim |
+  | `ADALINK_ROUTER_BASE_URL` | gateway do Router fora da produção (nome que o SDK lê) | não |
 
   - Só o endereço público do Adaflow pode ir ao front, como `NEXT_PUBLIC_ADAFLOW_URL`.
 - **Verificar:** o `.env.example` do app e as leituras de ambiente.
@@ -248,13 +250,22 @@ plataforma, que é o mais novo.
 - **Corrigir:** trocar pelo caminho aprovado e remover a dependência.
 - **Referência:** `Escudo/AGENTS.md` e `obracheck/AGENTS.md` (seção IA)
 
-### IA-02 · IA pelo Adaflow · O (decidido em 18/12/2026)
-- **Regra:** a IA do app passa pelo Adaflow, que aplica créditos, model-policy, DLP e governança da organização.
-  - **`/v1/openai`** (`ADAFLOW_GATEWAY_URL`): chat com `model: <id do modelo>` ou com especialista
-    (`model: assistant:<uuid>`), saída estruturada (`response_format` com `json_schema`) e imagem como `data:` URL.
+### IA-02 · Modelo pelo Router, especialista pelo Adaflow · O (decidido em 29/12/2026)
+- **Regra:** a IA do app passa pela Adalink, que aplica créditos, política de modelos, DLP e governança da organização.
+  - **Modelo direto: Adalink AI Router**, com o `@adaflow/router-sdk`. Vale para classificar, extrair, resumir, gerar
+    texto, ler PDF ou imagem, `tools` do app e embeddings.
+    - App com login pelo Adaflow usa a chave de **Aplicativo da Adalink** e envia o login da pessoa em `userToken`, em
+      toda chamada feita por ela. Sem isso, o consumo vai para a organização dona do app.
+    - Rotina sem pessoa logada, ou app de uma organização só, usa a chave de **aplicação** da organização.
+    - A chave fica só no servidor, em `ADALINK_ROUTER_API_KEY`.
+    - O Router não confere o JSON da resposta: o app valida antes de gravar.
+  - **Especialista: `/v1/openai`** (`ADAFLOW_GATEWAY_URL`), com `model: assistant:<uuid>` e o `@adaflow/sdk`. Aceita saída
+    estruturada (`response_format` com `json_schema`) e imagem como `data:` URL.
     (na produção, após a promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): também `assistant:<slug>` (slug de plataforma ou `externalId` do especialista
-    provisionado pelo app), especialistas listados em `GET /v1/openai/models`, imagem por URL `https://`, PDF como
-    parte `file` e `tools` do app com modelo do catálogo (IA-07).
+    provisionado pelo app), especialistas listados em `GET /v1/openai/models`, imagem por URL `https://` e PDF como
+    parte `file`.
+  - **Modelo do catálogo no `/v1/openai` está obsoleto.** Em app existente é achado P3, com a migração no PRD. Em código
+    novo, é divergência da regra.
   - **Ferramentas do app: especialista com MCP (caminho preferido).** É o mesmo caminho do chat e dos agentes do
     Adaflow:
     - O app expõe as próprias ferramentas como servidor MCP, cadastrado na organização com `contextTokenEnabled`.
@@ -281,9 +292,8 @@ plataforma, que é o mais novo.
       (RAG). (na produção, após a promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): parte `file` com o PDF em base64 (IA-07).
     - `tools` do app não se misturam com especialista: com `assistant:` respondem
       `400 unsupported_parameter`. Para ferramenta usada pelo especialista, o caminho continua sendo o MCP.
-  - **Tarefas agendadas** usam a API de agentes autônomos com o especialista, ou o `/v1/openai` com o token do app
-    (cobrança na organização dona do token).
-  - **Router** (`/v1/router/*`): em preparação na plataforma. Não usar até ser liberado para apps.
+  - **Tarefas agendadas** usam a API de agentes autônomos com o especialista, ou o Router com a chave de aplicação da
+    organização.
   - **Motor à parte, opcional:** o app pode ter um segundo motor chamando o Vercel AI Gateway direto
     (`@ai-sdk/gateway`, `AI_GATEWAY_API_KEY`).
     - Desligado por padrão e ligado por organização na configuração do app.
@@ -293,6 +303,7 @@ plataforma, que é o mais novo.
 - **Verificar:** o base URL e a credencial das chamadas de IA; se existe o motor direto, se é opcional e se envia
   auditoria ao Adaflow.
 - **Referência:**
+  - `kit/docs/MIGRACAO-ROUTER.md` e `kit/skills/adaflow-router/SKILL.md`
   - `kit/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.2 (especialistas), 3.4 e 3.5 (DLP nas ferramentas MCP).
   - `adalink-platform/docs/INTEGRATED-APPS-GUIDE.md`: seções 3.3 (especialista provisionado pelo app), "Token de
     contexto nas chamadas MCP", "Cofre de credenciais" e "Aprovação humana", que o guia do kit ainda não espelha.
@@ -301,11 +312,12 @@ plataforma, que é o mais novo.
 
 ### IA-03 · Um motor por pedido, sem troca silenciosa · O
 - **Regra:**
-  - A escolha do motor (Adaflow ou o motor direto opcional) e do especialista é por organização, na configuração do
+  - A escolha do motor (Router, especialista do Adaflow ou o motor direto opcional) e do especialista é por organização, na configuração do
     app, não em variável de ambiente.
   - Num pedido responde um motor só: nunca os dois, e nunca há fallback escondido de um para o outro.
   - A falha aparece para a pessoa.
-  - No ambiente ficam só `AI_ENABLED` e, se houver, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY`.
+  - No ambiente ficam só `AI_ENABLED` e, se houver, `ADALINK_ROUTER_API_KEY`, `ADALINK_ROUTER_BASE_URL`,
+    `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY`.
 - **Verificar:** a lógica de escolha do motor e o tratamento de erro.
 - **Referência:** `obracheck/architecture/DECISOES-F0.md` (D2/D3), `Escudo` (ADR-0502)
 
@@ -332,14 +344,16 @@ plataforma, que é o mais novo.
 - **Regra:** testes com modelo roteirizado determinístico e avaliação com dataset sintético.
 - **Referência:** `obracheck/AGENTS.md` (seção 4)
 
-### IA-07 · Recursos nativos do `/v1/openai` no lugar de contornos · R (na produção, após a promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800))
-- **Regra:** o app usa o que o `/v1/openai` já faz, com a governança da organização, em vez de reimplementar:
-  - **Ferramenta que só existe no app**, numa chamada com modelo do catálogo: `tools`/`tool_choice` (function
+### IA-07 · Recursos nativos no lugar de contornos · R
+- **Regra:** o app usa o que o Router e o `/v1/openai` já fazem, com a governança da organização, em vez de reimplementar.
+  No `/v1/openai`, PDF, imagem por URL, aprovação com JSON e `assistant:<externalId>` valem na produção só após a
+  promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800).
+  - **Ferramenta que só existe no app**, com modelo direto pelo Router: `tools`/`tool_choice` (function
     calling). O app executa a ferramenta e devolve o resultado numa mensagem `role: "tool"`, com o histórico
-    inteiro. Nada de pedir no prompt um JSON de "ação" e interpretá-lo à mão. Não vale com `assistant:`, `chat_id`,
-    AG-UI nem turno retomável; ferramenta que o especialista ou o chat do Adaflow também usam vai por MCP (IA-02).
-  - **PDF**: parte `file` (`data:application/pdf;base64,...`, até 5 de 10 MB, teto de 12 MB com as imagens). O texto
-    passa pelo DLP da organização.
+    inteiro. Nada de pedir no prompt um JSON de "ação" e interpretá-lo à mão. Não vale com
+    `assistant:`; ferramenta que o especialista ou o chat do Adaflow também usam vai por MCP (IA-02).
+  - **PDF**: parte `file` (`data:application/pdf;base64,...`), montada com `pdfPart`. No `/v1/openai`, até 5 de 10 MB,
+    com teto de 12 MB somando as imagens.
   - **Imagem pública**: URL `https://` em `image_url`. A plataforma baixa com proteção contra SSRF; se o app baixar
     por conta própria, vale o SEG-03.
   - **Aprovação e JSON**: uma chamada só, no stream AG-UI com `response_format`.
@@ -349,7 +363,7 @@ plataforma, que é o mais novo.
   texto do modelo para decidir ação; download de imagem no app só para virar base64; duas chamadas para aprovação e
   extração do mesmo turno; listagem de `/v1/specialists` só para achar o UUID.
 - **Corrigir:** trocar o contorno pelo recurso, seguindo `kit/docs/OPENAI-COMPAT.md` ("Ferramentas do app", "PDF
-  na mensagem", "Imagens na mensagem", "Saída estruturada") e o passo a passo das skills `adaflow-generic-chat` e
+  na mensagem", "Imagens na mensagem", "Saída estruturada") e o passo a passo das skills `adaflow-router` e
   `adaflow-assistants`.
 - **Referência:** `adalink-platform/apps/chat-service/src/application/openai-compat/` (`compat-app-tools.ts`,
   `compat-image-url-fetcher.service.ts`, `normalize-compat-messages.ts`)
@@ -755,3 +769,5 @@ plataforma, que é o mais novo.
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` (IA-03) |
 | Tamanho de arquivo | 300 linhas (QUA-02) |
 | Auditoria, DLP, compliance e governança | Tudo vai ao Adaflow (INT-11) |
+
+Mudou em 29/12/2026: modelo direto passa pelo Adalink AI Router (`@adaflow/router-sdk`), e o `/v1/openai` fica para especialistas (IA-02). A primeira linha da tabela acima vale só para especialistas.

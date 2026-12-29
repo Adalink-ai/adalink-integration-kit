@@ -176,3 +176,17 @@ describe('ChatResource: partes, formato e ferramentas', () => {
     expect((err as ChatObjectError).code).toBe(code);
   });
 });
+
+describe('ChatResource — especialista e modelo direto', () => {
+  const answer = () => new Response(JSON.stringify({ id: 'c', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'oi' }, finish_reason: 'stop' }] }));
+
+  it.each(['assistant:0198c9a1-0000-7000-8000-000000000001', 'anthropic/claude-haiku-4.5'])(
+    'continua atendendo %s, mesmo com o modelo direto obsoleto',
+    async (model) => {
+      const { chat, sentBody } = chatWith(answer());
+      const result = await chat.create({ model, messages: [{ role: 'user', content: 'oi' }] });
+      expect(result.content).toBe('oi');
+      expect(sentBody().model).toBe(model);
+    },
+  );
+});

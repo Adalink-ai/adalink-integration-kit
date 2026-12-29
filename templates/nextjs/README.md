@@ -95,6 +95,25 @@ const answer = await client.chat.create({
 Fluxo contínuo, PDF e resposta em JSON estão no
 [README do SDK](https://github.com/Adalink-ai/adalink-integration-kit/tree/main/packages/sdk).
 
+## Chamar um modelo de IA
+
+Classificar, extrair, resumir ou gerar texto passa pelo Adalink AI Router. O modelo não traz a dependência: acrescente
+`@adaflow/router-sdk` com versão exata e `ADALINK_ROUTER_API_KEY` em `src/kernel/env.ts`. A chave é a de um Aplicativo
+da Adalink, e o login da pessoa vai em cada chamada:
+
+```ts
+import { createRouter } from "@adaflow/router-sdk";
+
+const router = createRouter({ apiKey: getEnv().ADALINK_ROUTER_API_KEY });
+const answer = await router.chat.completions.create(
+  { model: "adalink/auto", messages: [{ role: "user", content: text }] },
+  { userToken: session.token },
+);
+```
+
+O cadastro do aplicativo está no
+[roteiro do Router](https://github.com/Adalink-ai/adalink-integration-kit/blob/main/docs/MIGRACAO-ROUTER.md).
+
 ## Remover o exemplo
 
 Copie `notes` para o seu primeiro módulo antes de apagar. Depois:

@@ -2,7 +2,8 @@
 
 Kit oficial para integrar apps parceiros e de clientes ao Adaflow, a
 plataforma de IA da Adalink: documentação, plugin do Claude Code, skills de
-agente, SDK TypeScript (`@adaflow/sdk`), servidor MCP (`@adaflow/mcp`), CLI de
+agente, SDK TypeScript (`@adaflow/sdk`, usado junto do
+[`@adaflow/router-sdk`](https://github.com/Adalink-ai/router-sdk) para modelos de IA), servidor MCP (`@adaflow/mcp`), CLI de
 scaffold (`create-adaflow-app`) e template NextJS pronto para produção.
 
 ## Plugin do Claude Code
@@ -23,7 +24,7 @@ credencial sensível). O plugin entrega:
 |---|---|
 | Skills (`skills/`) | As skills de integração abaixo e a de auditoria do padrão, ativadas automaticamente pelo contexto do pedido |
 | `/adaflow:new-app <nome>` | Cria um app a partir do template NextJS via `create-adaflow-app` |
-| `/adaflow:integrate <superfície>` | Implementa `sso`, `assistants`, `agent`, `chat`, `knowledge` ou `governance` no app atual |
+| `/adaflow:integrate <superfície>` | Implementa `sso`, `app-access`, `assistants`, `agent`, `router`, `knowledge` ou `governance` no app atual |
 | `/adaflow:doctor` | Valida credencial, gateway, acesso a especialistas/agentes e saldo |
 | `/adaflow:audit` | Audita o app contra o [padrão Adalink](./docs/PADRAO-APPS.md) e gera o PRD de adequação |
 | MCP `adaflow` | Tools para conversar com especialistas, executar agentes, subir documentos, consultar governança e billing ([`@adaflow/mcp`](./packages/mcp/README.md)) |
@@ -37,7 +38,7 @@ mudanças com `claude plugin validate .`.
 
 | Pasta | Conteúdo |
 |---|---|
-| [`docs/`](./docs) | [Guia de uso para apps integrados](./docs/INTEGRATED-APPS-GUIDE.md) (SSO, agentes, chat OpenAI-compatible, repositórios de conhecimento), o [contrato da API OpenAI-compatible](./docs/OPENAI-COMPAT.md) e o [padrão Adalink para apps](./docs/PADRAO-APPS.md) |
+| [`docs/`](./docs) | [Guia de uso para apps integrados](./docs/INTEGRATED-APPS-GUIDE.md) (SSO, agentes, chat OpenAI-compatible, repositórios de conhecimento), o [roteiro para atualizar um app e migrar para o Router](./docs/MIGRACAO-ROUTER.md), o [contrato da API OpenAI-compatible](./docs/OPENAI-COMPAT.md) e o [padrão Adalink para apps](./docs/PADRAO-APPS.md) |
 | [`skills/`](./skills) | Skills de Claude Code prontas para copiar para o repositório do seu app |
 | [`packages/sdk`](./packages/sdk) | [`@adaflow/sdk`](./packages/sdk/README.md) — SDK TypeScript com client tipado (SSO, chat, especialistas, agentes, repositórios, billing) |
 | [`packages/create-adaflow-app`](./packages/create-adaflow-app) | [`create-adaflow-app`](./packages/create-adaflow-app/README.md) — CLI que cria um app integrado a partir dos templates |
@@ -59,7 +60,7 @@ integração no seu app, com passos, snippets e checklist de validação:
 | [`adaflow-app-access`](./skills/adaflow-app-access/SKILL.md) | App protegido pelo login da Adaflow: token OAuth por app, metadados e 401/403 (`createResourceServer`) |
 | [`adaflow-assistants`](./skills/adaflow-assistants/SKILL.md) | Chat com especialistas (`assistant:<uuid>`) — tools MCP, conectores, memória, governança |
 | [`adaflow-autonomous-agent`](./skills/adaflow-autonomous-agent/SKILL.md) | Execução de agentes autônomos por id (síncrono + SSE) |
-| [`adaflow-generic-chat`](./skills/adaflow-generic-chat/SKILL.md) | Chamada genérica de LLM via API OpenAI-compatible |
+| [`adaflow-router`](./skills/adaflow-router/SKILL.md) | Modelo de IA direto pelo Adalink AI Router, e a migração de quem usava o `/v1/openai` |
 | [`adaflow-knowledge-repository`](./skills/adaflow-knowledge-repository/SKILL.md) | Criar repositórios de conhecimento e subir documentos (RAG no chat do Adaflow) |
 | [`adaflow-governance`](./skills/adaflow-governance/SKILL.md) | Trilha de auditoria: eventos de negócio + sessão no módulo Governança |
 | [`adaflow-base44`](./skills/adaflow-base44/SKILL.md) | App da Base44 via Backend Function `adaflow` e token de app (Adaflow Connect) |
@@ -119,7 +120,7 @@ cd meu-app && git init && pnpm install
    preferido; app token só server-to-server).
 2. Instale as skills no seu repositório (acima).
 3. Implemente na ordem: SSO → superfície de consumo (assistants, agente
-   autônomo ou chat genérico) → repositórios de conhecimento, se o caso.
+   autônomo ou modelo direto pelo Router) → repositórios de conhecimento, se o caso.
 
 ## Roadmap
 

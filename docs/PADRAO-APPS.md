@@ -74,7 +74,7 @@ homologação"; depois, vale o nível da tabela.
 | INT-10 | Credencial do app (`ADAFLOW_APP_TOKEN`) só no servidor; prefira o JWT da pessoa | O |
 | INT-11 | Auditoria, governança, compliance e DLP enviadas ao Adaflow pela outbox (`audit.ingest`, `recordAppAccess`) | O |
 | INT-12 | `@adaflow/sdk` 0.10 ou mais novo obrigatório, com versão fixada | O |
-| INT-13 | Variáveis com prefixo `ADAFLOW_` (`ADAFLOW_URL`, `ADAFLOW_GATEWAY_URL`, `ADAFLOW_JWKS_URL`, `ADAFLOW_JWT_ISSUER`, `ADAFLOW_APP_SLUG`, `ADAFLOW_APP_TOKEN`, `ADAFLOW_SSO_REDIRECT_HOSTS`, `ADAFLOW_SESSION_SECRET`…) | O |
+| INT-13 | Variáveis com prefixo `ADAFLOW_` (`ADAFLOW_URL`, `ADAFLOW_GATEWAY_URL`, `ADAFLOW_JWKS_URL`, `ADAFLOW_JWT_ISSUER`, `ADAFLOW_APP_SLUG`, `ADAFLOW_APP_TOKEN`, `ADAFLOW_SSO_REDIRECT_HOSTS`, `ADAFLOW_SESSION_SECRET`…; as do Router são `ADALINK_ROUTER_API_KEY` e `ADALINK_ROUTER_BASE_URL`) | O |
 | INT-14 | Recusar o JWT com `azp` diferente da origem do app (`authorizedParty` do `createJwtVerifier`); aceitar sem `azp` até a claim estar ligada há mais de 7 dias | O\* |
 | INT-15 | Webhook da organização (`organization.member.removed` e `organization.member.role.changed`) com HMAC conferido (`verifyWebhook`), idempotência pelo `id` e sessão local encerrada na saída | O\* |
 
@@ -83,12 +83,12 @@ homologação"; depois, vale o nível da tabela.
 | Id | Padrão | Nível |
 |---|---|---|
 | IA-01 | Nunca chamar provedor de modelo direto (sem SDK nem URL de OpenAI, Anthropic, Google etc.) | O |
-| IA-02 | IA pelo Adaflow: `/v1/openai` (modelo ou especialista, saída estruturada, imagem); ferramentas do app como servidor MCP de um especialista, que aceita argumento mascarado pelo DLP\*; motor direto no Vercel AI Gateway só opcional, por organização | O |
+| IA-02 | Modelo direto pelo Adalink AI Router (`@adaflow/router-sdk`), com o login da pessoa em `userToken` quando há login; especialista pelo `/v1/openai` (`assistant:<uuid>`); ferramentas do app como servidor MCP de um especialista, que aceita argumento mascarado pelo DLP\*; motor direto no Vercel AI Gateway só opcional, por organização | O |
 | IA-03 | Um motor por pedido, escolhido por organização na configuração do app, sem troca silenciosa | O |
 | IA-04 | Conteúdo externo cercado como dado; IA sugere, regras e pessoas decidem; resultado com origem e confiança | O |
 | IA-05 | Interruptor (`AI_ENABLED`), orçamento e runbook para desligar a IA | O |
 | IA-06 | Testes de IA com modelo roteirizado e dataset sintético | R |
-| IA-07 | Recursos nativos do `/v1/openai` no lugar de contornos: `tools` com modelo do catálogo, PDF como parte `file`, imagem por URL `https://`, aprovação e JSON numa chamada AG-UI, `assistant:<externalId>` | R\* |
+| IA-07 | Recursos nativos no lugar de contornos: no Router, `tools` do app, PDF e imagem; no `/v1/openai`\*, aprovação e JSON numa chamada AG-UI e `assistant:<externalId>` | R |
 
 ### SEG: segurança e dados
 
@@ -244,6 +244,8 @@ A nota de 0 a 5 por eixo vem da constituição do Escudo. Os eixos 1, 9, 17 e 19
 | Motor e especialista | Escolha por organização na configuração do app; no ambiente só `AI_ENABLED`, `ADAFLOW_SPECIALIST_ID` e `AI_GATEWAY_API_KEY` |
 | Tamanho de arquivo | 300 linhas |
 | Auditoria, DLP, compliance e governança | Tudo vai ao Adaflow |
+
+Mudou em 29/12/2026: modelo direto passa pelo Adalink AI Router (`@adaflow/router-sdk`), e o `/v1/openai` fica para especialistas (IA-02). A primeira linha da tabela acima vale só para especialistas.
 
 ## Onde os projetos de referência estão hoje
 

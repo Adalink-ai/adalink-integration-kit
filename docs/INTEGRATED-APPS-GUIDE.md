@@ -443,7 +443,15 @@ for (;;) {
 
 ---
 
-## 3. Chat genérico OpenAI-compatible (`/v1/openai/*`)
+## 3. Modelos e especialistas
+
+> **Modelo direto passa pelo Adalink AI Router**, com o `@adaflow/router-sdk`: veja o
+> [roteiro de migração](./MIGRACAO-ROUTER.md). O `/v1/openai` fica para
+> **especialistas** (`assistant:<uuid>`), que o Router não atende. Modelo do catálogo no
+> `/v1/openai` ainda funciona, mas não use em código novo. O que está abaixo sobre esse
+> uso serve para manter apps que ainda não migraram.
+
+### 3.0 API OpenAI-compatible (`/v1/openai/*`)
 
 Superfície compatível com a API da OpenAI — qualquer SDK/cliente OpenAI
 funciona trocando apenas `baseURL` e API key. Documentação completa em
@@ -552,10 +560,9 @@ if (call) {
 }
 ```
 
-### 3.1 Quando usar a API genérica vs a API de assistants
+### 3.1 Quando usar o Router vs a API de assistants
 
-Os dois modos usam o mesmo endpoint (`POST /chat/completions`) — o que muda é
-o valor do campo `model`. A escolha é uma decisão de **onde vive a
+A escolha é uma decisão de **onde vive a
 inteligência do agente**:
 
 > **O agente vai ser usado no Adaflow e/ou em outros projetos, ou precisa de
@@ -563,22 +570,21 @@ inteligência do agente**:
 > converse com ele pela API de assistants (`model: "assistant:<uuid>"`).
 >
 > **É uma chamada genérica e pontual a uma LLM** (ex.: classificar um texto)?
-> Use a API genérica com um modelo do catálogo
-> (`model: "<gatewayId>"`).
+> Use o Router, com o `@adaflow/router-sdk`.
 
-| Critério | API de assistants (`assistant:<uuid>`) | API genérica (`<gatewayId>`) |
+| Critério | API de assistants (`assistant:<uuid>`) | Router (modelo direto) |
 |---|---|---|
 | Onde o agente é definido | **No Adaflow** (prompt, modelo, bases, skills) — fonte única, reutilizado pelo Adaflow e por todos os apps integrados | No código do seu app (o prompt vai no `messages[]` de cada request) |
 | RAG (bases de conhecimento) | Sim, quando o especialista tem `ragEnabled` — as bases vinculadas são consultadas também por API (ver seção 3.2) | Não |
-| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não (mas, **disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, o app pode mandar as próprias ferramentas em `tools`, executadas por ele) |
-| Memória / histórico | Sim — `chat_id` reidrata a conversa do especialista server-side | Stateless por natureza (o `chat_id` guarda histórico, mas sem contexto de especialista) |
+| Conectores, skills e tools MCP | Sim — ferramentas do especialista, executadas server-side, com gate de aprovação | Não (mas o app pode mandar as próprias ferramentas em `tools`, executadas por ele) |
+| Memória / histórico | Sim — `chat_id` reidrata a conversa do especialista server-side | Não guarda histórico: o app envia as mensagens anteriores |
 | Manutenção do prompt | Central, no Adaflow — ajustes valem para todos os apps sem deploy | Cada app mantém (e versiona) o próprio prompt |
 | Casos típicos | Assistente de vendas embutido no seu app, copiloto de suporte, qualquer agente que também atende usuários pelo Adaflow | Classificação, extração de campos, sumarização, tradução, moderação — transformações pontuais de texto |
 
 Exemplos concretos:
 
-- *"Preciso classificar tickets em `urgente | normal | baixo`"* → chamada
-  genérica: `model: "anthropic/claude-haiku-4.5"` com o prompt de
+- *"Preciso classificar tickets em `urgente | normal | baixo`"* → Router:
+  `model: "anthropic/claude-haiku-4.5"` com o prompt de
   classificação no próprio request. Criar um especialista para isso seria
   burocracia sem ganho — não há RAG, conector nem reuso pelo chat.
 - *"Meu app tem um assistente que responde sobre os dados do próprio app"* →
@@ -687,7 +693,8 @@ Erros seguem o envelope OpenAI (`invalid_api_key`, `model_not_found`,
 
 Uma página pública do seu app (ex.: um assistente aberto ao leitor, sem
 login) não tem JWT. O único caminho é o **app token, usado exclusivamente no
-servidor do app**:
+servidor do app** (para especialista; com modelo direto, use a chave do Router, com os
+mesmos cuidados):
 
 ```text
 browser (sem login) ──► rota do SEU app (/api/...) ──► /v1/openai/chat/completions

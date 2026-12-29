@@ -88,6 +88,7 @@ export type {
 export type { PageView } from './resources/telemetry.js';
 export { ChatObjectError, documentPart, imagePart, pdfPart } from './resources/chat.js';
 export type {
+  AssistantModel,
   ChatAssistantMessage,
   ChatCompletion,
   ChatCompletionChunk,

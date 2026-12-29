@@ -12,13 +12,13 @@ OpenAI-compatible. Fonte de verdade: o
 (seções 3, 3.1 e 3.2) e o
 [contrato OpenAI-compat](https://github.com/Adalink-ai/adalink-integration-kit/blob/main/docs/OPENAI-COMPAT.md).
 
-## Quando usar este modo (vs chat genérico)
+## Quando usar este modo (vs modelo direto)
 
 Use assistants quando o agente será usado no Adaflow E/OU em outros projetos,
 ou quando precisa de conectores, skills, tools MCP ou memória. O agente é
 criado e mantido **no Adaflow** (prompt, modelo, tools) — o app só consome.
 Para chamada pontual de LLM (classificação, extração), use a skill
-`adaflow-generic-chat`. Tabela de decisão completa na seção 3.1 do guia.
+`adaflow-router`. Tabela de decisão completa na seção 3.1 do guia.
 
 > **RAG vale por API** quando o especialista tem `ragEnabled`: as bases de
 > conhecimento vinculadas são consultadas também nas chamadas

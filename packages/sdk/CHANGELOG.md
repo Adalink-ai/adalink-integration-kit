@@ -1,5 +1,13 @@
 # @adaflow/sdk
 
+## 0.13.0
+
+### Minor Changes
+
+- 4848399: `documents.presign` aceita `skipIndexing`, e `documents.upload` o envia nos dois passos. Com ele e sem `spaceId`, a plataforma guarda também HEIC, HEIF, AAC e IFC, que ela não lê. Plataforma sem esse suporte ignora o campo e segue recusando esses tipos com 415.
+- b522a19: A chamada direta a modelo em `client.chat` (modelo do catálogo, `tools` e `models()`) fica obsoleta: use o `@adaflow/router-sdk`. Nada deixa de funcionar, o editor só passa a avisar. Conversa com especialista (`assistant:<uuid>`) continua aqui e não muda.
+- 0799b20: `createResourceServer`: o app vira recurso protegido pelo login da Adaflow. Publica os metadados RFC 9728 (`metadata()`, `metadataResponse()`, `metadataPath`) e confere o token de acesso emitido para o app em cada requisição (`verify(request, { scopes })`): assinatura, emissor, validade, audiência igual à URL do recurso e escopos. A recusa já vem como resposta pronta, no formato que os clientes MCP entendem: 401 com `WWW-Authenticate: Bearer resource_metadata="..."`, 403 `insufficient_scope` e 503 quando o JWKS não responde. A identidade traz `sub`, `organizationId`, `scopes` e `clientId`. Sem dependência nova e sem mudança no que já existia.
+
 ## 0.12.0
 
 ### Minor Changes

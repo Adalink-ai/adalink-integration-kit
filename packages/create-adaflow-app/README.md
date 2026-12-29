@@ -27,12 +27,13 @@ Opções:
    — só a subpasta, sem histórico git.
 2. Aplica o nome do projeto no `package.json` gerado.
 3. Troca a dependência `workspace:*` do `@adaflow/sdk` pela versão mais
-   recente publicada no registry (dentro do monorepo o template usa protocolo
-   de workspace, que não resolve fora dele). Offline, usa um fallback fixo.
+   recente publicada no registry, exata e sem `^` (dentro do monorepo o template
+   usa protocolo de workspace, que não resolve fora dele). Offline, ou se a
+   publicada for anterior à mínima do template, usa a mínima.
 4. Roda `git init` no diretório criado (best-effort — avisa se git não estiver
    disponível).
 
-Depois é só `pnpm install && pnpm dev`.
+Depois é só `pnpm install && pnpm dev:local` (Node 22, pnpm 10 e Docker).
 
 ## Alternativa sem a CLI
 

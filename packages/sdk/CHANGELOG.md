@@ -1,5 +1,34 @@
 # @adaflow/sdk
 
+## 0.12.0
+
+### Minor Changes
+
+- 42345bc: `client.media`: imagem e vídeo gerados pela Adaflow, no servidor do app e com a sessão da pessoa (escopo novo `media:own-app`). Traz `capabilities`, `uploadReference`, `createImage`, `createVideo`, `get`, `list`, `cancel`, `waitFor` e `download`. As rotas estão na homologação; na produção, só depois da próxima promoção da plataforma.
+
+  `AdaflowApiError` ganha `isScopeError` e `retryAfterMs`, e `code` passa a trazer o `errorCode` do gateway (ex.: `MODULE_NOT_ENABLED`, antes `Forbidden`). `Retry-After` em formato de data passa a ser respeitado.
+
+## 0.11.0
+
+### Minor Changes
+
+- b6cfddb: Métodos para o que a plataforma oferece ao app integrado: `app.current`, `app.syncSpecialist` (com as ferramentas do especialista), `app.notify`, `documents.text`, `documents.allText` e `documentPart`. `governance.track` aceita `actorType: 'system'` para rotina e evento de até 90 dias.
+
+## 0.10.0
+
+### Minor Changes
+
+- e6c90b3: - `client.chat` aceita PDF e imagem (`pdfPart`, `imagePart`), `responseFormat`, `tools`, `toolChoice`, `parallelToolCalls` e `metadata`; `createObject` devolve o objeto validado pela plataforma. `ChatMessage` virou união por `role`: quem lê `content` como texto precisa tratar as partes e o `null`.
+  - `createSsoSessionProxy` ganha `serverLogin`, que tira do navegador também o JWT de 15 minutos, e `getJwt(request)` para as rotas do app. `completeServerLogin` conclui o login na página de callback.
+  - `createJwtVerifier` ganha `authorizedParty` e `requireAuthorizedParty`, que recusam token emitido para outro app.
+  - `verifyWebhook` confere a assinatura do webhook da organização e devolve o evento tipado.
+
+## 0.9.0
+
+### Minor Changes
+
+- 254bb85: Sessão SSO no backend do app: `createSsoSession` ganha `backendSession: true`, e o novo `createSsoSessionProxy` guarda a sessão de 7 dias num cookie `httpOnly` cifrado, em vez de no `sessionStorage`, como o guia da plataforma exige. Sem a opção, o comportamento da 0.8 continua igual.
+
 ## 0.8.0
 
 ### Minor Changes

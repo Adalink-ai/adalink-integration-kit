@@ -113,7 +113,7 @@ async function main(): Promise<void> {
   }
 
   try {
-    execSync('git init -q', { cwd: targetDir, stdio: 'ignore' });
+    execSync('git init -q -b main', { cwd: targetDir, stdio: 'ignore' });
   } catch {
     console.warn('⚠ git não encontrado — repositório não inicializado (rode "git init" depois).');
   }
@@ -123,8 +123,9 @@ async function main(): Promise<void> {
 Próximos passos:
   cd ${dirArg}
   pnpm install
-  pnpm dev
+  pnpm dev:local    # cria o .env, sobe o Postgres no Docker, migra e abre http://localhost:3000
 
+Precisa de Node 22, pnpm 10 e Docker. O README do app explica como habilitar sua organização.
 Documentação: https://github.com/${KIT_REPO}/blob/main/docs/INTEGRATED-APPS-GUIDE.md`);
 }
 

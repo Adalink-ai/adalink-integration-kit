@@ -87,6 +87,7 @@ describe('documents.upload', () => {
       contentType: 'application/pdf; charset=binary',
       fileSize: 3,
       projectId: 's1',
+      skipIndexing: true,
     });
     const [putUrl, putInit] = storage.mock.calls[0] as Call;
     expect(putUrl).toBe('https://r2.example.com/put');

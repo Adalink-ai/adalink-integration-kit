@@ -1,0 +1,19 @@
+{
+  "name": "telas-do-produto",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "montar": "telas montar",
+    "conferir": "telas conferir"
+  },
+  "dependencies": {
+    "@adaflow/telas": "VERSAO",
+    "@astryxdesign/cli": "0.7.33",
+    "@astryxdesign/core": "0.7.33",
+    "@fontsource-variable/libre-franklin": "^5.2.0",
+    "@lucasmarkes/hairline": "^0.5.1",
+    "lucide-react": "^1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -445,3 +445,71 @@ describe('sessão de 7 dias (authUrl + sso_code)', () => {
     expect(makeSession({ authUrl: AUTH }).isAuthenticated()).toBe(true);
   });
 });
+
+describe('sessão de 7 dias no backend do app (backendSession)', () => {
+  const AUTH = 'https://app.test/api/adaflow-auth';
+  const vivo = () => makeJwt({ exp: Date.now() / 1000 + 900 });
+  const vencido = () => makeJwt({ exp: Date.now() / 1000 - 10 });
+
+  function routeFetch(handlers: { exchange?: () => Response; token?: () => Response }) {
+    const mock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === `${AUTH}/v1/auth/partner/handoff/exchange`) return handlers.exchange?.() ?? new Response(null, { status: 404 });
+      if (url === `${AUTH}/v1/auth/token`) return handlers.token?.() ?? new Response(null, { status: 404 });
+      return new Response('{}');
+    });
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  }
+
+  it('troca o código pelo backend com o cookie do app e não guarda a sessão no navegador', async () => {
+    stubBrowser('https://app.test/auth/callback#sso_token=tok-1&sso_code=cod-1');
+    const fetchMock = routeFetch({ exchange: () => Response.json({ ok: true, token: 'nao-deveria-vir' }) });
+    const session = makeSession({ authUrl: AUTH, backendSession: true });
+
+    session.completeLogin();
+    await session.fetch('/api/x');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.credentials).toBe('include');
+    expect(sessionStorage.getItem('adaflow:jwt:session')).toBe('backend');
+    expect(JSON.stringify([...Object.values(sessionStorage)])).not.toContain('nao-deveria-vir');
+  });
+
+  it('renova o JWT pelo backend sem mandar Authorization com sessão', async () => {
+    stubBrowser();
+    sessionStorage.setItem('adaflow:jwt', vencido());
+    sessionStorage.setItem('adaflow:jwt:session', 'backend');
+    const novo = vivo();
+    const fetchMock = routeFetch({ token: () => Response.json({ token: novo }) });
+    const session = makeSession({ authUrl: AUTH, backendSession: true });
+
+    await session.fetch('/api/x');
+    const tokenCall = fetchMock.mock.calls.find(([u]) => String(u).endsWith('/v1/auth/token'));
+    const init = tokenCall?.[1] as RequestInit;
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get('authorization')).toBeNull();
+    expect(session.getJwt()).toBe(novo);
+  });
+
+  it('logout chama a saída do backend com o cookie e sem token', () => {
+    stubBrowser();
+    sessionStorage.setItem('adaflow:jwt', vivo());
+    sessionStorage.setItem('adaflow:jwt:session', 'backend');
+    const fetchMock = routeFetch({});
+    makeSession({ authUrl: AUTH, backendSession: true }).logout();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${AUTH}/v1/auth/sign-out`);
+    expect(init.credentials).toBe('include');
+    expect(new Headers(init.headers).get('authorization')).toBeNull();
+    expect(sessionStorage.getItem('adaflow:jwt:session')).toBeNull();
+  });
+
+  it('sem authUrl, backendSession não tem efeito', () => {
+    stubBrowser('https://app.test/auth/callback#sso_token=tok-1&sso_code=cod-1');
+    const fetchMock = routeFetch({});
+    makeSession({ backendSession: true }).completeLogin();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

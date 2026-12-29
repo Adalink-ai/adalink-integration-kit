@@ -1,25 +1,138 @@
-// Schema inicial do app integrado. Troque/estenda conforme o seu domínio.
-// O chat com o Adaflow NÃO depende de banco — este modelo é um exemplo de
-// persistência local (histórico de conversas do usuário no seu app).
+// RLS, permissões do usuário da aplicação e funções ficam no SQL das migrações: o Prisma não as descreve.
+// Tabela nova com organization_id precisa de `SELECT enable_tenant_rls('nome')` e de GRANT na própria migração.
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
-model ChatSession {
-  id        String   @id @default(uuid()) @db.Uuid
-  /// Id do usuário no Adaflow (claim `sub` do JWT do SSO)
-  userId    String
-  /// `chatId` retornado pela plataforma (header x-chat-id) para retomar a conversa
-  chatId    String   @unique
-  title     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+enum OrganizationStatus {
+  ACTIVE
+  DISABLED
+}
 
-  @@index([userId])
+enum MemberRole {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  REMOVED
+}
+
+enum OutboxStatus {
+  PENDING
+  DONE
+  DEAD
+}
+
+model Organization {
+  /// O mesmo id da organização no Adaflow (claim organizationId).
+  id                  String             @id @db.Uuid
+  name                String
+  status              OrganizationStatus @default(ACTIVE)
+  firstAdminEmail     String?            @map("first_admin_email")
+  /// Segredo whsec_ do webhook, cifrado por organização.
+  sealedWebhookSecret String?            @map("sealed_webhook_secret")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  members             Member[]
+
+  @@map("organizations")
+}
+
+model Member {
+  id              String       @id @db.Uuid
+  organizationId  String       @map("organization_id") @db.Uuid
+  /// Claim sub do JWT do Adaflow.
+  userId          String       @map("user_id") @db.Uuid
+  name            String
+  email           String
+  /// Papel DESTE app. O papel do Adaflow não é lido em lugar nenhum.
+  role            MemberRole
+  status          MemberStatus @default(ACTIVE)
+  statusChangedAt DateTime     @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  notes           Note[]
+
+  @@unique([organizationId, userId])
+  @@unique([organizationId, id])
+  @@map("members")
+}
+
+/// Trilha local: o usuário da aplicação só insere e lê.
+model AuditLog {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  /// Nulo quando a mudança veio do sistema (webhook, comando).
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String
+  resource       String
+  subjectId      String   @map("subject_id")
+  metadata       Json
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(3)
+
+  @@index([organizationId, occurredAt])
+  @@map("audit_log")
+}
+
+model OutboxMessage {
+  /// Também é a chave de idempotência de quem recebe.
+  id             String       @id @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  topic          String
+  payload        Json
+  /// Preenchido, a mensagem só sai com a credencial desta pessoa.
+  authorUserId   String?      @map("author_user_id") @db.Uuid
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError      String?      @map("last_error")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
+  @@index([organizationId])
+  @@map("outbox")
+}
+
+/// JWT de 15 minutos do autor, cifrado, para o worker entregar a auditoria em nome dele.
+model DeliveryCredential {
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  sealedToken    String   @map("sealed_token")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@id([organizationId, userId])
+  @@map("delivery_credentials")
+}
+
+model WebhookEvent {
+  organizationId String   @map("organization_id") @db.Uuid
+  /// Id do evento no Adaflow: a chave primária descarta a entrega repetida.
+  id             String
+  type           String
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@id([organizationId, id])
+  @@map("webhook_events")
+}
+
+/// Módulo de exemplo. Para remover, veja "Remover o exemplo" no README.
+model Note {
+  id             String   @id @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  authorMemberId String   @map("author_member_id") @db.Uuid
+  text           String
+  createdAt      DateTime @map("created_at") @db.Timestamptz(3)
+  /// A chave inclui a organização: uma nota nunca aponta para pessoa de outra.
+  author         Member   @relation(fields: [organizationId, authorMemberId], references: [organizationId, id])
+
+  @@index([organizationId, createdAt])
+  @@map("notes")
 }

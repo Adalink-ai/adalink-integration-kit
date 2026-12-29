@@ -1,9 +1,11 @@
 import { HttpTransport, type AdaflowClientOptions } from './http.js';
 import { AgentsResource } from './resources/agents.js';
+import { AppResource } from './resources/app.js';
 import { BillingResource } from './resources/billing.js';
 import { ChatResource } from './resources/chat.js';
 import { DocumentsResource } from './resources/documents.js';
 import { GovernanceResource } from './resources/governance.js';
+import { MediaResource } from './resources/media.js';
 import { RepositoriesResource } from './resources/repositories.js';
 import { SpecialistsResource } from './resources/specialists.js';
 import { TelemetryResource } from './resources/telemetry.js';
@@ -11,10 +13,25 @@ import { TelemetryResource } from './resources/telemetry.js';
 export type { AdaflowClientOptions, CallOptions, RetryOptions, TokenProvider } from './http.js';
 export { DEFAULT_BASE_URL, resolveBaseUrl } from './http.js';
 export { AdaflowApiError } from './errors.js';
-export { buildHandoffUrl, consumeSsoFragment, consumeSsoToken } from './sso.js';
-export type { ConsumeSsoTokenOptions, SsoFragment } from './sso.js';
+export {
+  buildHandoffUrl,
+  completeServerLogin,
+  consumeSsoFragment,
+  consumeSsoToken,
+} from './sso.js';
+export type { ConsumeSsoTokenOptions, ServerLoginResult, SsoFragment } from './sso.js';
 export { createSsoSession, readJwtExpMs } from './sso-session.js';
 export type { SsoSession, SsoSessionOptions } from './sso-session.js';
+export { createSsoSessionProxy, SsoSessionUnavailableError } from './sso-session-proxy.js';
+export type { ServerLoginConfig, SsoSessionProxy, SsoSessionProxyOptions } from './sso-session-proxy.js';
+export { AdaflowWebhookError, verifyWebhook } from './webhook.js';
+export type {
+  AdaflowWebhookErrorCode,
+  AdaflowWebhookEvent,
+  MemberRemovedEvent,
+  MemberRoleChangedEvent,
+  VerifyWebhookInput,
+} from './webhook.js';
 export { createJwtVerifier, AdaflowTokenError } from './jwt-verifier.js';
 export type {
   AdaflowIdentity,
@@ -69,14 +86,31 @@ export type {
   TrackResult,
 } from './resources/governance.js';
 export type { PageView } from './resources/telemetry.js';
+export { ChatObjectError, documentPart, imagePart, pdfPart } from './resources/chat.js';
 export type {
-  ChatMessage,
-  ChatParams,
+  ChatAssistantMessage,
   ChatCompletion,
   ChatCompletionChunk,
+  ChatContentPart,
+  ChatFilePart,
+  ChatImagePart,
+  ChatMessage,
+  ChatObjectParams,
+  ChatObjectResult,
+  ChatParams,
+  ChatResponseFormat,
   ChatResult,
   ChatStream,
+  ChatSystemMessage,
+  ChatTextPart,
+  ChatTool,
+  ChatToolCall,
+  ChatToolCallDelta,
+  ChatToolChoice,
+  ChatToolMessage,
   ChatUsage,
+  ChatUserMessage,
+  JsonSchema,
 } from './resources/chat.js';
 export type {
   AutonomousAgent,
@@ -84,6 +118,15 @@ export type {
   AgentExecution,
   Paginated,
 } from './resources/agents.js';
+export type {
+  CurrentApp,
+  NotificationChannel,
+  NotifiedRecipient,
+  NotifyParams,
+  NotifyResult,
+  SyncedSpecialist,
+  SyncSpecialistParams,
+} from './resources/app.js';
 export type { Specialist } from './resources/specialists.js';
 export { isDocumentSettled, MAX_DOCUMENT_UPLOAD_BYTES } from './resources/documents.js';
 export type {
@@ -91,6 +134,9 @@ export type {
   ConfirmDocumentParams,
   DocumentMediaContent,
   DocumentPageImage,
+  DocumentText,
+  DocumentTextPage,
+  DocumentTextQuery,
   DocumentThumbnail,
   ExtractionMethod,
   ExtractionStatus,
@@ -105,6 +151,45 @@ export type {
   UploadDocumentFileParams,
   WaitForDocumentOptions,
 } from './resources/documents.js';
+export { isMediaFinished, MAX_MEDIA_REFERENCE_BYTES } from './resources/media.js';
+export { AdaflowMediaError } from './resources/media-types.js';
+export type {
+  AdaflowMediaErrorCode,
+  CreatedMedia,
+  CreateImageParams,
+  CreateVideoParams,
+  DownloadedMedia,
+  DownloadMediaOptions,
+  FinishedMediaGeneration,
+  ListMediaQuery,
+  MediaApiErrorCode,
+  MediaCapabilities,
+  MediaFinalStatus,
+  MediaGeneration,
+  MediaGenerationError,
+  MediaGenerationErrorCode,
+  MediaImageAspectRatio,
+  MediaImageGeneration,
+  MediaImageModel,
+  MediaOutput,
+  MediaPage,
+  MediaPendingStatus,
+  MediaReference,
+  MediaReferenceContentType,
+  MediaReferenceMode,
+  MediaStatus,
+  MediaType,
+  MediaUpload,
+  MediaVideoAspectRatio,
+  MediaVideoDuration,
+  MediaVideoGeneration,
+  MediaVideoModel,
+  MediaVideoResolution,
+  PresignedMediaUpload,
+  PresignMediaUploadParams,
+  UploadMediaReferenceParams,
+  WaitForMediaOptions,
+} from './resources/media-types.js';
 export type {
   CreateRepositoryParams,
   Repository,
@@ -142,6 +227,10 @@ export class AdaflowClient {
   readonly billing: BillingResource;
   readonly governance: GovernanceResource;
   readonly telemetry: TelemetryResource;
+  /** O próprio app na plataforma: situação, especialista e avisos. */
+  readonly app: AppResource;
+  /** Imagem e vídeo gerados pela Adaflow. Só no servidor, com a sessão da pessoa. */
+  readonly media: MediaResource;
 
   constructor(options: AdaflowClientOptions = {}) {
     const http = new HttpTransport(options);
@@ -155,5 +244,7 @@ export class AdaflowClient {
     this.billing = new BillingResource(http);
     this.governance = new GovernanceResource(http);
     this.telemetry = new TelemetryResource(http);
+    this.app = new AppResource(http);
+    this.media = new MediaResource(http, fetchImpl, options.retry !== false);
   }
 }

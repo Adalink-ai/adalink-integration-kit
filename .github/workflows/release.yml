@@ -27,6 +27,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Apps e exemplos importam os tipos do dist dos pacotes; sem este build o typecheck falha.
+      - run: pnpm --filter "./packages/**" build
+
       - run: pnpm -r typecheck
 
       - run: pnpm -r test

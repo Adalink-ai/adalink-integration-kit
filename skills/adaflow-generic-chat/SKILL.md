@@ -13,24 +13,36 @@ OpenAI-compatible. Fonte de verdade: o
 [contrato OpenAI-compat](https://github.com/Adalink-ai/adalink-integration-kit/blob/main/docs/OPENAI-COMPAT.md)
 (request, erros, limitações do M1).
 
-## Antes de tudo: o que NÃO funciona nesta rota
+## Antes de tudo: o contrato desta rota
 
-Verifique a chamada que vai migrar. Se ela depender de algo abaixo, **não
-aponte para o Adaflow ainda** — o gateway responde `200` e o resultado sai
-errado sem nenhum erro:
+Verifique a chamada que vai migrar:
 
-- **Saída estruturada** — `response_format` é descartado. `generateObject` /
-  `streamObject` (AI SDK) e `beta.chat.completions.parse` (SDK OpenAI) NÃO
-  funcionam. Procure no código por `generateObject`, `streamObject`,
-  `response_format`, `json_schema`, `Output.object` antes de trocar o provider.
-- **`tools` do cliente** — descartadas. Tools só via especialista + MCP
-  (skill `adaflow-assistants`).
-- **PDF/imagem na mensagem** — `content` que não é string responde `400`.
-  Extraia o texto no app antes.
-
-Se a pipeline precisa de JSON e não dá para esperar o suporte: peça o JSON
-no prompt e valide o `content` com o schema (`zod.safeParse`), tratando
-falha de parse como erro com retry (seção 3.4 do guia).
+- **Saída estruturada** — `response_format` (`text`, `json_object`,
+  `json_schema`) é aplicado e validado; `generateObject`/`streamObject` (AI SDK)
+  e `beta.chat.completions.parse` (SDK OpenAI) funcionam. Fora do formato, o
+  turno falha com `structured_output_invalid`.
+- **Imagem** — `image_url` com `data:` URL em base64, só na última mensagem
+  `user` (até 5 imagens, 5 MB cada, 12 MB no total). Hoje URL `https` responde
+  `400`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: URL `https://`
+  pública, baixada no servidor com proteção contra SSRF (`http://`, endereço
+  interno, redirect para fora de `https://`, tipo ou tamanho errado → `400`).
+- **PDF** — na produção, `400`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**: parte
+  `file` com `file_data: "data:application/pdf;base64,..."` na última mensagem
+  `user`, até 5 PDFs de 10 MB, no mesmo teto de 12 MB das imagens. O texto do
+  PDF passa pelo DLP de entrada; modelo sem PDF nativo é trocado (o `model` da
+  resposta ecoa o pedido).
+- **`tools` do cliente** — na produção, `400 unsupported_parameter`. **Disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**:
+  `tools`, `tool_choice` e `parallel_tool_calls` no contrato
+  clássico da OpenAI, só com modelo do catálogo e sem `chat_id`, stream AG-UI
+  ou turno retomável. O modelo devolve `tool_calls` com
+  `finish_reason: "tool_calls"`, o app executa e manda o resultado numa
+  mensagem `role: "tool"` no request seguinte, com o histórico inteiro. A
+  plataforma nunca executa essas ferramentas. Ferramenta que também serve ao
+  chat do Adaflow ou precisa de aprovação humana continua como servidor MCP de
+  um especialista (skill `adaflow-assistants`). Ver a seção 3.4 do guia e
+  "Ferramentas do app" no contrato.
+- Campo fora do contrato responde `400 unsupported_parameter` com o nome do
+  campo; nada é descartado em silêncio.
 
 ## Quando usar este modo (vs assistants)
 
@@ -43,8 +55,11 @@ precisa de conectores/tools MCP/memória, use a skill `adaflow-assistants` (o ag
 ## Passos de implementação
 
 1. **Escolher o modelo**: `GET /v1/openai/models` lista o catálogo curado no
-   shape OpenAI. Para tarefas simples (classificação), prefira um modelo
-   barato/rápido (ex.: `anthropic/claude-haiku-4.5`).
+   shape OpenAI (**disponível na homolog; na produção, só depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)**, a lista traz
+   também os especialistas como `assistant:<uuid>`: filtre pelos ids sem o
+   prefixo `assistant:` para ficar só com o catálogo). Para tarefas simples
+   (classificação), prefira um modelo barato/rápido (ex.:
+   `anthropic/claude-haiku-4.5`).
 
 2. **Chamada via SDK OpenAI** — trocar só `baseURL` + API key:
 
@@ -80,8 +95,10 @@ precisa de conectores/tools MCP/memória, use a skill `adaflow-assistants` (o ag
   `Authorization` juntos — o `x-ada-token` prevalece e o Bearer é ignorado.
 - Pedir modelo concreto exige a permissão `chat.models.select` no usuário da
   credencial (no app token, o usuário criador) — sem ela, `403 model_blocked`.
-- Subset M1: sem `tools`, `response_format`, `n > 1` nem multimodal (ver
-  seção acima). Campos desconhecidos são descartados sem erro.
+- Subset M1: sem `n > 1` nem `logprobs`. Hoje também sem `tools`, sem PDF e
+  com imagem só como `data:` URL; na homolog e, na produção, depois da promoção do PR
+  [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800), valem `tools`, PDF e imagem por URL `https://` (ver seção
+  acima). Campo desconhecido responde `400 unsupported_parameter`.
 - `usage` vem real ou omitido (nunca zerado); no stream, peça com
   `stream_options: { include_usage: true }`. Fonte de verdade do consumo:
   `GET /v1/usage`.
@@ -101,3 +118,8 @@ precisa de conectores/tools MCP/memória, use a skill `adaflow-assistants` (o ag
 5. Se a chamada espera JSON: teste com entrada que force um campo
    obrigatório/enum e confirme que o app **rejeita** resposta fora do schema
    (não basta um caso feliz).
+6. Se o app usa `tools` (na homolog e, na produção, depois da promoção do PR [Adalink-ai/adalink-platform#3800](https://github.com/Adalink-ai/adalink-platform/pull/3800)): um
+   turno que termina em `finish_reason: "tool_calls"`, o app executa e manda a
+   mensagem `tool`, e o segundo turno termina em `stop` usando o resultado. Com
+   `chat_id` ou `assistant:<uuid>` junto, a resposta é
+   `400 unsupported_parameter` (não é bug).

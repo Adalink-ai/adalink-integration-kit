@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["gru1"],
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm db:migrate && pnpm build",
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "crons": [{ "path": "/hooks/deliveries", "schedule": "*/15 * * * *" }]
+}

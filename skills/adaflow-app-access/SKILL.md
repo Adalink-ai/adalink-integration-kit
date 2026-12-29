@@ -10,13 +10,16 @@ Faz a Adaflow decidir quem entra neste app. A pessoa conecta o app no claude.ai,
 no ChatGPT ou no Claude Code com o login da conta dela; a Adaflow confere se ela
 tem permissão de uso do app e emite um token de acesso só para ele. O app confere
 esse token em cada requisição com `createResourceServer` do `@adaflow/sdk`
-(>= 0.9).
+(>= 0.13).
 
 Não confunda com o SSO handoff (skill `adaflow-sso`), que autentica a pessoa num
 app de navegador. Aqui o app é o recurso que recebe chamadas de um cliente OAuth.
 
 ## Pré-requisitos
 
+- O login para apps precisa estar ligado no ambiente. Confira antes de começar:
+  `GET <origem do Adaflow>/.well-known/oauth-authorization-server/v1/auth` responde
+  200 quando está ligado e 404 quando não está. Com 404, ninguém consegue entrar no app.
 - O app precisa estar cadastrado na Adaflow, no ar, com o **recurso protegido**
   configurado: a URL do recurso (ex.: `https://meu-app.adalink.app/api/mcp`) e os
   escopos (formato `dominio.acao`, ex.: `po.read`). Quem cadastra é a central da

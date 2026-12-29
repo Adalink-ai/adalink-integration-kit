@@ -1,0 +1,20 @@
+{
+  "extends": "./inicio/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@adaflow/telas/*": [
+        "./web/*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ]
+    }
+  },
+  "include": [
+    "web",
+    "inicio/src"
+  ]
+}

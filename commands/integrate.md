@@ -1,6 +1,6 @@
 ---
-description: Implementa uma superfície de integração do Adaflow no app atual (sso, assistants, agent, router, knowledge, governance, base44, v0)
-argument-hint: <sso|assistants|agent|router|knowledge|governance|base44|v0>
+description: Implementa uma superfície de integração do Adaflow no app atual (sso, app-access, assistants, agent, router, knowledge, governance, base44, v0)
+argument-hint: <sso|app-access|assistants|agent|router|knowledge|governance|base44|v0>
 ---
 
 Implemente no projeto atual a integração com o Adaflow pedida em
@@ -9,6 +9,7 @@ Implemente no projeto atual a integração com o Adaflow pedida em
 | Argumento | Skill |
 |---|---|
 | `sso` | `adaflow-sso` |
+| `app-access` | `adaflow-app-access` |
 | `assistants` | `adaflow-assistants` |
 | `agent` | `adaflow-autonomous-agent` |
 | `router` (ou `chat`, nome antigo) | `adaflow-router` |

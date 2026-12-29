@@ -24,7 +24,7 @@ credencial sensível). O plugin entrega:
 |---|---|
 | Skills (`skills/`) | As skills de integração abaixo e a de auditoria do padrão, ativadas automaticamente pelo contexto do pedido |
 | `/adaflow:new-app <nome>` | Cria um app a partir do template NextJS via `create-adaflow-app` |
-| `/adaflow:integrate <superfície>` | Implementa `sso`, `assistants`, `agent`, `router`, `knowledge` ou `governance` no app atual |
+| `/adaflow:integrate <superfície>` | Implementa `sso`, `app-access`, `assistants`, `agent`, `router`, `knowledge` ou `governance` no app atual |
 | `/adaflow:doctor` | Valida credencial, gateway, acesso a especialistas/agentes e saldo |
 | `/adaflow:audit` | Audita o app contra o [padrão Adalink](./docs/PADRAO-APPS.md) e gera o PRD de adequação |
 | MCP `adaflow` | Tools para conversar com especialistas, executar agentes, subir documentos, consultar governança e billing ([`@adaflow/mcp`](./packages/mcp/README.md)) |
@@ -57,6 +57,7 @@ integração no seu app, com passos, snippets e checklist de validação:
 | Skill | Integra |
 |---|---|
 | [`adaflow-sso`](./skills/adaflow-sso/SKILL.md) | Autenticação via SSO handoff do Adaflow (JWT via fragment) |
+| [`adaflow-app-access`](./skills/adaflow-app-access/SKILL.md) | App protegido pelo login da Adaflow: token OAuth por app, metadados e 401/403 (`createResourceServer`) |
 | [`adaflow-assistants`](./skills/adaflow-assistants/SKILL.md) | Chat com especialistas (`assistant:<uuid>`) — tools MCP, conectores, memória, governança |
 | [`adaflow-autonomous-agent`](./skills/adaflow-autonomous-agent/SKILL.md) | Execução de agentes autônomos por id (síncrono + SSE) |
 | [`adaflow-router`](./skills/adaflow-router/SKILL.md) | Modelo de IA direto pelo Adalink AI Router, e a migração de quem usava o `/v1/openai` |

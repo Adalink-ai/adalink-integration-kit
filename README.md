@@ -56,6 +56,7 @@ integração no seu app, com passos, snippets e checklist de validação:
 | Skill | Integra |
 |---|---|
 | [`adaflow-sso`](./skills/adaflow-sso/SKILL.md) | Autenticação via SSO handoff do Adaflow (JWT via fragment) |
+| [`adaflow-app-access`](./skills/adaflow-app-access/SKILL.md) | App protegido pelo login da Adaflow: token OAuth por app, metadados e 401/403 (`createResourceServer`) |
 | [`adaflow-assistants`](./skills/adaflow-assistants/SKILL.md) | Chat com especialistas (`assistant:<uuid>`) — tools MCP, conectores, memória, governança |
 | [`adaflow-autonomous-agent`](./skills/adaflow-autonomous-agent/SKILL.md) | Execução de agentes autônomos por id (síncrono + SSE) |
 | [`adaflow-generic-chat`](./skills/adaflow-generic-chat/SKILL.md) | Chamada genérica de LLM via API OpenAI-compatible |

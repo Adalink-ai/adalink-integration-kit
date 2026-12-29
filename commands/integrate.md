@@ -9,6 +9,7 @@ Implemente no projeto atual a integração com o Adaflow pedida em
 | Argumento | Skill |
 |---|---|
 | `sso` | `adaflow-sso` |
+| `app-access` | `adaflow-app-access` |
 | `assistants` | `adaflow-assistants` |
 | `agent` | `adaflow-autonomous-agent` |
 | `chat` | `adaflow-generic-chat` |

@@ -9,6 +9,7 @@ import { MediaResource } from './resources/media.js';
 import { RepositoriesResource } from './resources/repositories.js';
 import { SpecialistsResource } from './resources/specialists.js';
 import { TelemetryResource } from './resources/telemetry.js';
+import { VoiceResource } from './resources/voice.js';
 
 export type { AdaflowClientOptions, CallOptions, RetryOptions, TokenProvider } from './http.js';
 export { DEFAULT_BASE_URL, resolveBaseUrl } from './http.js';
@@ -191,6 +192,8 @@ export type {
   UploadMediaReferenceParams,
   WaitForMediaOptions,
 } from './resources/media-types.js';
+export { MAX_DICTATION_BYTES } from './resources/voice.js';
+export type { DictationContentType, TranscribeParams, Transcription } from './resources/voice.js';
 export type {
   CreateRepositoryParams,
   Repository,
@@ -232,6 +235,8 @@ export class AdaflowClient {
   readonly app: AppResource;
   /** Imagem e vídeo gerados pela Adaflow. Só no servidor, com a sessão da pessoa. */
   readonly media: MediaResource;
+  /** Áudio curto para texto, com a sessão da pessoa. */
+  readonly voice: VoiceResource;
 
   constructor(options: AdaflowClientOptions = {}) {
     const http = new HttpTransport(options);
@@ -247,5 +252,6 @@ export class AdaflowClient {
     this.telemetry = new TelemetryResource(http);
     this.app = new AppResource(http);
     this.media = new MediaResource(http, fetchImpl, options.retry !== false);
+    this.voice = new VoiceResource(http);
   }
 }

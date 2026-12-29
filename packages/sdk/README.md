@@ -460,6 +460,26 @@ if (pronta.status === 'completed') {
 Campos, limites e erros na seção 6.6 do
 [guia](../../docs/INTEGRATED-APPS-GUIDE.md#66-imagem-e-vídeo).
 
+## Voz para texto
+
+> Depende da plataforma: o escopo `voice:dictation` ainda não está em homologação
+> nem em produção. Até lá a chamada responde `403 SCOPE_REQUIRED`.
+
+```ts
+const { transcript } = await client.voice.transcribe({
+  data: audio, // Blob, ArrayBuffer ou Uint8Array; até 1.000.000 bytes
+  contentType: 'audio/webm',
+  durationSeconds: 12.5, // opcional
+});
+```
+
+- Precisa do `jwt` da pessoa (sessão `sso-app`) e da permissão `chat.voice.use`,
+  que o papel member não tem por padrão.
+- Cada transcrição é cobrada pela duração, inclusive áudio sem fala. O SDK não
+  repete sozinho: deixe a pessoa tentar de novo.
+- O áudio sai para o provedor de transcrição da plataforma. Avise a pessoa antes
+  de gravar e mostre o texto para conferência antes de guardá-lo como registro.
+
 ## Governança / Trilha de Auditoria
 
 Registre os passos do usuário logado — eles aparecem no módulo Governança do

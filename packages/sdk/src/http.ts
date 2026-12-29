@@ -101,6 +101,7 @@ async function resolveToken(provider: TokenProvider): Promise<string> {
 
 export interface RequestOptions extends CallOptions {
   method?: string;
+  /** Vai como JSON, menos `FormData`, que segue como multipart. */
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   headers?: Record<string, string>;
@@ -244,10 +245,13 @@ export class HttpTransport {
 
   /** Uma tentativa: monta a request, aplica signal e timeout até os headers. */
   private async send(path: string, method: string, opts: RequestOptions): Promise<Response> {
+    const { body } = opts;
+    const multipart = body instanceof FormData;
     const headers: Record<string, string> = {
       ...(await this.authHeaders()),
       ...(this.options.client ? { 'x-ada-client': this.options.client } : {}),
-      ...(opts.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      // No multipart quem põe o content-type é o fetch, com o boundary.
+      ...(body !== undefined && !multipart ? { 'content-type': 'application/json' } : {}),
       ...(opts.stream ? { accept: 'text/event-stream' } : {}),
       ...opts.headers,
     };
@@ -270,7 +274,7 @@ export class HttpTransport {
       return await this.fetchImpl(buildUrl(this.baseUrl, path, opts.query), {
         method,
         headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
         ...(opts.keepalive ? { keepalive: true } : {}),
       });

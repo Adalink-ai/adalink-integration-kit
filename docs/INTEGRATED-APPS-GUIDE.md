@@ -1001,6 +1001,7 @@ e afins.
 | Registrar na trilha o que uma rotina fez, ou um evento atrasado | `POST /v1/audit/events` (6.4) | `governance.track`, com `actorType: "system"` | sessão `sso-app` ou app token | `audit.ingest` |
 | Saber se o app está habilitado e se a pessoa o administra | `GET /v1/integrated-apps/current` (6.5) | `app.current` | sessão `sso-app` | `apps:current` |
 | Gerar imagem ou vídeo | `/v1/integrated-apps/media` (6.6) | `media.*` | sessão `sso-app` | `media:own-app` |
+| Transcrever áudio curto | `POST /v1/voice/stt` (6.7) | `voice.transcribe` | sessão `sso-app` | `voice:dictation` |
 
 Quem já estava logado antes de um escopo existir recebe `403 SCOPE_REQUIRED`: a pessoa precisa entrar
 de novo.
@@ -1305,6 +1306,33 @@ mesma pessoa, sem depender do texto da mensagem:
 | `200`, com `image.enabled` (ou `video.enabled`) `true` | Falta a permissão de gerar: a pessoa pede a quem administra a organização na Adaflow |
 | `200`, com `enabled: false` | A flag daquele tipo está desligada |
 | `403` sem código | Flag de apps integrados desligada **ou** falta de `creative-studio.models.read`: não dá para distinguir. Diga que o recurso não está disponível para a pessoa e oriente a falar com quem administra |
+
+### 6.7 Voz para texto
+
+> **Ainda não disponível na homolog nem na produção.** Depende de a plataforma liberar o escopo
+> `voice:dictation` na sessão `sso-app`.
+
+`POST /v1/voice/stt` transforma um ditado curto em texto, em português, com os créditos da organização da
+pessoa conectada. Vai em `multipart/form-data`: `audio` (um arquivo, até 1.000.000 bytes, em WebM, Ogg,
+MP4, MP3 ou WAV) e `durationSeconds` (opcional). Devolve `{ transcript, durationSeconds, model }`. Nenhuma
+outra rota de `/v1/voice` é aberta ao app. Use `client.voice.transcribe` do `@adaflow/sdk`
+([exemplo](../packages/sdk/README.md#voz-para-texto)).
+
+- **Permissão da pessoa**: `chat.voice.use`. O papel member não a tem por padrão; quem administra a
+  organização pode conceder.
+- **Cobrança** pela duração, inclusive de áudio sem fala. Não há idempotência: repetir cobra de novo.
+- **Privacidade**: a rota não grava o áudio nem o texto. O áudio sai para a OpenAI pelo Vercel AI Gateway,
+  sem opção de retenção zero no pedido. Avise a pessoa antes de gravar.
+- **Conferência**: mostre o texto à pessoa antes de guardá-lo como registro.
+
+| Erro | Quando |
+|---|---|
+| `400` e `413 VOICE_DICTATION_INVALID_AUDIO` | áudio ausente, vazio, de formato não aceito ou acima do teto |
+| `402 VOICE_DICTATION_INSUFFICIENT_CREDITS` | organização sem saldo, ou orçamento da área esgotado |
+| `403 SCOPE_REQUIRED` | sessão aberta antes do escopo existir: a pessoa entra de novo |
+| `403` sem esse código | falta `chat.voice.use` |
+| `429 VOICE_DICTATION_USAGE_LIMIT` | limite de uso da pessoa ou da organização |
+| `502 VOICE_DICTATION_FAILED` e `503 VOICE_DICTATION_UNAVAILABLE` | falha do provedor ou serviço indisponível |
 
 ## 7. Referências
 

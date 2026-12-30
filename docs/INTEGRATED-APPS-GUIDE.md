@@ -1309,8 +1309,8 @@ mesma pessoa, sem depender do texto da mensagem:
 
 ### 6.7 Voz para texto
 
-> **Ainda não disponível na homolog nem na produção.** Depende de a plataforma liberar o escopo
-> `voice:dictation` na sessão `sso-app`.
+> **Ainda não confirmado em produção.** A plataforma liberou o escopo `voice:dictation` na sessão
+> `sso-app` na branch `homolog` em 29/12/2026.
 
 `POST /v1/voice/stt` transforma um ditado curto em texto, em português, com os créditos da organização da
 pessoa conectada. Vai em `multipart/form-data`: `audio` (um arquivo, até 1.000.000 bytes, em WebM, Ogg,
